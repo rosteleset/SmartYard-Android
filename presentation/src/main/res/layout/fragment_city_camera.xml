@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<androidx.constraintlayout.motion.widget.MotionLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/motionLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@android:color/black"
+    app:layoutDescription="@xml/fragment_city_camera_scene"
     tools:context=".ui.main.burger.cityCameras.CityCameraFragment">
 
     <ImageView
-        android:id="@+id/ivCityCameraBackground"
+        android:id="@+id/ivBackground"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:scaleType="centerCrop"
@@ -18,7 +21,7 @@
         tools:ignore="ContentDescription" />
 
     <ImageView
-        android:id="@+id/ivCityCameraBack"
+        android:id="@+id/ivBack"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
@@ -31,10 +34,11 @@
         tools:ignore="ContentDescription" />
 
     <TextView
-        android:id="@+id/tvCityCameraTitle"
+        android:id="@+id/tvTitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="32dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginEnd="32dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/title_city_camera_sample"
@@ -46,15 +50,16 @@
         app:autoSizeMinTextSize="15sp"
         app:autoSizeMaxTextSize="32sp"
         app:autoSizeStepGranularity="1sp"
-        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/ivCityCameraBack" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/ivBack" />
 
     <TextView
-        android:id="@+id/tvCityCameraTitleSub"
+        android:id="@+id/tvTitleSub"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="32dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginEnd="32dp"
         android:layout_marginTop="5dp"
         android:textColor="@color/on_top_background"
         android:textSize="14sp"
@@ -66,158 +71,227 @@
         app:autoSizeStepGranularity="1sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvCityCameraTitle"
+        app:layout_constraintTop_toBottomOf="@+id/tvTitle"
         tools:text="@string/address_sample" />
 
-    <LinearLayout
-        android:id="@+id/llCityCameraMain"
-        android:layout_width="match_parent"
+    <View
+        android:id="@+id/vContentBackground"
+        android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginTop="18dp"
         android:background="@drawable/background_surface_inverted"
-        android:orientation="vertical"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tvCityCameraTitleSub">
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/tvTitleSub" />
 
-        <com.sesameware.smartyard_oem.ui.main.FixedAspectRatioFrameLayout
-            android:id="@+id/video_wrap"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:aspectRatio="16:9"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/background_radius_video_clip">
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/clParkingCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/background_parking_card"
+        android:foreground="?attr/selectableItemBackground"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/cameraVideoContainer">
 
-            <com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerView
-                android:id="@+id/cctvPlayerView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+        <TextView
+            android:id="@+id/tvParkingFree"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="12dp"
+            android:textColor="@color/marker_parking"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toStartOf="@id/ivParkingArrow"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:text="Свободно 5 из 24" />
 
-            <com.sesameware.smartyard_oem.ui.main.IconCardButton
-                android:id="@+id/ivCityCameraFullscreen"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
-                android:layout_margin="8dp"
-                android:src="@drawable/selector_fullscreen" />
+        <TextView
+            android:id="@+id/tvParkingUpdated"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/no_accent"
+            android:textSize="14sp"
+            app:layout_constraintEnd_toEndOf="@id/tvParkingFree"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvParkingFree"
+            tools:text="обновлено в 14:03" />
 
-            <com.sesameware.smartyard_oem.ui.main.IconCardButton
-                android:id="@+id/mMute"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="bottom|start"
-                android:layout_margin="8dp"
-                android:src="@drawable/selector_mute"
-                android:visibility="gone"
-                tools:visibility="visible" />
+        <TextView
+            android:id="@+id/tvParkingOld"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/parking_old_warning"
+            android:textColor="@color/no_accent"
+            android:textSize="14sp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/tvParkingFree"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvParkingUpdated"
+            tools:visibility="visible" />
 
-            <com.sesameware.smartyard_oem.ui.main.IconCardButton
-                android:id="@+id/ivPlayerLog"
-                android:layout_height="wrap_content"
-                android:layout_width="wrap_content"
-                android:layout_gravity="bottom|center"
-                android:layout_margin="8dp"
-                android:src="@drawable/ic_log"
-                android:visibility="gone"
-                tools:visibility="visible" />
+        <ImageView
+            android:id="@+id/ivParkingArrow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:src="@drawable/ic_arrow_right"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:ignore="ContentDescription" />
 
-        </com.sesameware.smartyard_oem.ui.main.FixedAspectRatioFrameLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-        <Button
-            android:id="@+id/btnCityCameraEvents"
-            style="@style/buttonBlueNoFlooded"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="24dp"
-            android:layout_marginEnd="16dp"
-            android:text="@string/city_camera_events"
-            android:textAllCaps="false"
-            android:textColor="@color/brand"
-            android:textStyle="bold" />
+    <Button
+        android:id="@+id/btnEvents"
+        style="@style/buttonBlueNoFlooded"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/city_camera_events"
+        android:textAllCaps="false"
+        android:textColor="@color/brand"
+        android:textStyle="bold"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/clParkingCard" />
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/clEvents"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="24dp"
-            android:orientation="vertical"
-            android:visibility="invisible">
+    <Button
+        android:id="@+id/btnRequestRecord"
+        style="@style/buttonBlueFlooded"
+        android:layout_width="0dp"
+        android:layout_height="48dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="24dp"
+        android:layout_marginEnd="16dp"
+        android:text="@string/city_camera_request_record"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/clParkingCard" />
 
-            <Button
-                android:id="@+id/btnCityCameraRequestRecord"
-                style="@style/buttonBlueFlooded"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginEnd="16dp"
-                android:text="@string/city_camera_request_record"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvEvents"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@+id/llBottom"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/btnRequestRecord" />
 
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvCityCameraEvents"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="16dp"
-                app:layout_constraintBottom_toTopOf="@+id/llCityCameraBottom"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/btnCityCameraRequestRecord">
+    <LinearLayout
+        android:id="@+id/llBottom"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="24dp"
+        android:alpha="0.4"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
 
-            </androidx.recyclerview.widget.RecyclerView>
+        <View
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
 
-            <LinearLayout
-                android:id="@+id/llCityCameraBottom"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:alpha="0.4"
-                android:orientation="horizontal"
-                android:visibility="invisible"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent">
+        <ImageView
+            android:id="@+id/ivArrowUp"
+            android:layout_width="20dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_arrow_top"
+            tools:ignore="ContentDescription" />
 
-                <View
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
+        <TextView
+            android:id="@+id/tvScroll"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/text_scroll_up"
+            android:textColor="@color/no_accent"
+            android:textSize="17sp" />
 
-                <ImageView
-                    android:id="@+id/ivCityCameraArrowUp"
-                    android:layout_width="20dp"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_arrow_top"
-                    tools:ignore="ContentDescription" />
-
-                <TextView
-                    android:id="@+id/tvCityCameraScroll"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/text_scroll_up"
-                    android:textColor="@color/no_accent"
-                    android:textSize="17sp" />
-
-                <View
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1" />
-            </LinearLayout>
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
+        <View
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_weight="1" />
     </LinearLayout>
+    
+    <androidx.constraintlayout.widget.Group
+        android:id="@+id/clEvents"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        app:constraint_referenced_ids="btnRequestRecord,rvEvents" />
+    
+    <FrameLayout
+        android:id="@+id/cameraVideoContainer"
+        android:background="@drawable/background_radius_video_clip"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        app:layout_constraintDimensionRatio="H,16:9"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/vContentBackground">
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+        <ImageView
+            android:id="@+id/cameraPreview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+
+        <include
+            android:id="@+id/videoWrap"
+            layout="@layout/item_live_player"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvFullscreenTitle"
+        style="@style/PlayerFullscreenTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:alpha="0"
+        android:visibility="invisible"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintStart_toStartOf="@id/cameraVideoContainer"
+        app:layout_constraintEnd_toEndOf="@id/cameraVideoContainer"
+        app:layout_constraintTop_toTopOf="@id/cameraVideoContainer"
+        tools:text="Городская камера" />
+
+</androidx.constraintlayout.motion.widget.MotionLayout>

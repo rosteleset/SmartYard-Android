@@ -109,6 +109,8 @@
     <string name="input_address_title">Մուտքագրեք ձեր հասցեն</string>
     <string name="input_address_ok">Ստուգել հասանելի ծառայությունները</string>
     <string name="input_address_text_qr">Ես ունեմ QR կոդ</string>
+    <string name="input_address_dialog_yes">Այո</string>
+    <string name="input_address_dialog_no">Ոչ</string>
 
     <!-- Подтверждение адреса -->
     <string name="address_verification_title">Հասցեի հաստատում</string>
@@ -243,6 +245,8 @@
     <string name="add_widget">Ավելացնել վիդջեթ</string>
     <string name="error_map_permission">Քարտեզը հնարավոր չէ գործարկել առանց անհրաժեշտ թույլտվությունների</string>
     <string name="address_choose_camera_title">Ընտրեք տեսախցիկը</string>
+    <string name="cctv_terminal_error_ssl">SSL/TLS վկայագրի սխալ</string>
+    <string name="cctv_terminal_error_unavailable">Տեսախցիկը հասանելի չէ</string>
     <string name="cctv_detail_tab_online">Առցանց</string>
     <string name="cctv_detail_tab_archive">Արխիվ</string>
     <string name="cctv_detail_tab_archive_is_missing">Արխիվը բացակայում է</string>
@@ -271,6 +275,15 @@
     <string name="city_camera_events">Իրադարձություններ</string>
     <string name="city_camera_events_count">Իրադարձություններ (%d)</string>
     <string name="city_camera_request_record">Ձայնագրության հարցում</string>
+    <string name="parking_card_free">Ազատ է %1$d՝ %2$d-ից</string>
+    <string name="parking_updated_today">թարմացվել է %1$s-ին</string>
+    <string name="parking_updated_date">թարմացվել է %1$s, %2$s-ին</string>
+    <string name="parking_old_warning">տվյալները կարող են հնացած լինել</string>
+    <string name="parking_route">Կառուցել երթուղի</string>
+    <string name="parking_refresh">Թարմացնել</string>
+    <string name="parking_unavailable">Կայանատեղիի տվյալներն այժմ հասանելի չեն</string>
+    <string name="parking_area_free">%1$s — ազատ է %2$d՝ %3$d-ից</string>
+    <string name="parking_back">Հետ</string>
     <string name="city_camera_send_request">Ուղարկել հարցում</string>
     <string name="city_camera_scroll_up">Վերև</string>
     <string name="city_camera_load_more">+ Բեռնել ավելին (%d)</string>
@@ -557,6 +570,7 @@
     <string name="tracked_events_delete_confirm_message">Վստա՞հ եք, որ ուզում եք դադարեցնել «%1$s» իրադարձության հետևումը։</string>
     <string name="tracked_events_delete_confirm_positive">Ջնջել</string>
     <string name="tracked_events_delete_confirm_negative">Չեղարկել</string>
+    <string name="tracked_events_edit_comment_title">Փոխել մեկնաբանությունը</string>
     <string name="event_log_track_group">Հետևել խմբին</string>
     <string name="event_log_track_face_new_group">Հետևել դեմքին (ստեղծել խումբ)</string>
     <string name="event_log_enter_group_name">Մուտքագրեք խմբի անվանումը</string>

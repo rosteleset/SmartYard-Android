@@ -21,7 +21,7 @@
         android:id="@+id/surface"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="@dimen/surface_corner_radius_compensation_wide"
+        android:layout_marginTop="@dimen/surface_corner_radius_compensation"
         android:background="@drawable/background_surface_inverted"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toBottomOf="@id/headerBackground" />
@@ -58,16 +58,27 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/etContractNumber" />
 
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/guidelineCenter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.5" />
+
     <TextView
         android:id="@+id/tvNotRememberPassword"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="32dp"
         android:layout_marginTop="16dp"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/dashed"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="@string/auth_numer_pass0"
         android:textColor="@color/brand"
-        app:layout_constraintEnd_toStartOf="@+id/tvRememberAnything"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintEnd_toStartOf="@+id/guidelineCenter"
         app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/etPassword" />
@@ -78,9 +89,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:layout_marginEnd="32dp"
+        android:layout_marginStart="8dp"
         android:background="@drawable/dashed"
         android:text="@string/auth_number_pass1"
         android:textColor="@color/brand"
+        android:maxLines="1"
+        android:ellipsize="end"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintHorizontal_bias="1.0"
+        app:layout_constraintStart_toEndOf="@id/guidelineCenter"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/etPassword" />
 
@@ -107,9 +124,7 @@
         android:layout_marginBottom="24dp"
         android:enabled="false"
         android:paddingStart="50dp"
-        android:paddingTop="18dp"
         android:paddingEnd="50dp"
-        android:paddingBottom="18dp"
         android:text="@string/auth_number_btn_ok"
         app:layout_constraintBottom_toTopOf="@+id/btnNoContract"
         app:layout_constraintEnd_toEndOf="parent"
@@ -125,8 +140,6 @@
         android:layout_marginStart="24dp"
         android:layout_marginEnd="24dp"
         android:layout_marginBottom="24dp"
-        android:paddingTop="18dp"
-        android:paddingBottom="18dp"
         android:text="@string/auth_number_btn_no"
         app:layout_constraintBottom_toBottomOf="@+id/surface"
         app:layout_constraintEnd_toEndOf="parent"

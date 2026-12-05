@@ -29,6 +29,25 @@ class PayContractFragment : Fragment() {
     private val payViewModel: PayAddressViewModel by sharedStateViewModel()
     private var payAddressModel: PayAddressModel? = null
     private var needRefresh = false
+    private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
+        override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+            _binding?.pageIndicatorView?.onPageScrolled(position, positionOffset)
+        }
+
+        override fun onPageSelected(position: Int) {
+            val currentBinding = _binding ?: return
+            if (currentBinding.contractViewPager.scrollState == ViewPager2.SCROLL_STATE_IDLE) {
+                currentBinding.pageIndicatorView.setSelected(position)
+            }
+        }
+
+        override fun onPageScrollStateChanged(state: Int) {
+            val currentBinding = _binding ?: return
+            if (state == ViewPager2.SCROLL_STATE_IDLE) {
+                currentBinding.pageIndicatorView.setSelected(currentBinding.contractViewPager.currentItem)
+            }
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -37,6 +56,7 @@ class PayContractFragment : Fragment() {
     ): View {
         _binding = FragmentPayContractBinding.inflate(inflater, container, false)
         binding.root.applyBottomNavInsetsToPadding()
+        binding.contractViewPager.registerOnPageChangeCallback(pageChangeCallback)
         return binding.root
     }
 
@@ -76,13 +96,15 @@ class PayContractFragment : Fragment() {
                 }
                 (getChildAt(0) as RecyclerView).overScrollMode = RecyclerView.OVER_SCROLL_NEVER
             }
-            binding.contractViewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-                override fun onPageSelected(position: Int) {
-                    super.onPageSelected(position)
-                    binding.pageIndicatorView.selection = position
-                }
-            })
+            binding.pageIndicatorView.setSelected(binding.contractViewPager.currentItem)
         }
+    }
+
+    override fun onDestroyView() {
+        binding.contractViewPager.unregisterOnPageChangeCallback(pageChangeCallback)
+        binding.contractViewPager.adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 
     private var receiver = object : BroadcastReceiver() {

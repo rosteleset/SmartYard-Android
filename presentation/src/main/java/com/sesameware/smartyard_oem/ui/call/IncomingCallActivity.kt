@@ -34,7 +34,6 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
-import com.sesameware.data.SdpMunger
 import com.sesameware.domain.model.PushCallData
 import com.sesameware.domain.utils.doDelayed
 import com.sesameware.domain.utils.listenerGeneric
@@ -231,8 +230,8 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
                             return
                         }
 
-                        val mungedLocalSdp = SdpMunger.mungeLocalSdp(desc?.description ?: "")
-                        val body = RequestBody.create("application/sdp".toMediaTypeOrNull(), mungedLocalSdp)
+                        val localSdp = desc?.description ?: ""
+                        val body = RequestBody.create("application/sdp".toMediaTypeOrNull(), localSdp)
                         Timber.d("debug_webrtc    server URL $videoUrl")
 
                         lifecycleScope.launch(Dispatchers.IO) {
@@ -245,14 +244,13 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
                                 httpClient.newCall(request).execute().use { response ->
                                     Timber.d("debug_webrtc    response code ${response.code}")
                                     if (response.isSuccessful) {
-                                        val responseBody = response.body?.string()
-                                        if (!responseBody.isNullOrEmpty()) {
+                                        val remoteSdp = response.body?.string()
+                                        if (!remoteSdp.isNullOrEmpty()) {
                                             if (isWebRTCStopped || isFinishing || isDestroyed || peerConnection == null) {
                                                 Timber.d("debug_webrtc WebRTC stopped or activity destroyed before setting remote description")
                                                 return@use
                                             }
-                                            val mungedRemoteSdp = SdpMunger.mungeRemoteSdp(responseBody)
-                                            val sdpAnswer = SessionDescription(SessionDescription.Type.ANSWER, mungedRemoteSdp)
+                                            val sdpAnswer = SessionDescription(SessionDescription.Type.ANSWER, remoteSdp)
                                             setRemoteDescription(object : SimpleSdpObserver() {
                                                 override fun onSetSuccess() {
                                                     Timber.d("debug_webrtc onSetSuccessRemoteSession")

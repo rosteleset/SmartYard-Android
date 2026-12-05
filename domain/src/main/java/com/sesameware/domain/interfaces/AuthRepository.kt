@@ -17,7 +17,7 @@ import com.sesameware.domain.model.response.UserNotificationResponse
 interface AuthRepository {
     suspend fun providers(): ProvidersListResponse
     suspend fun registerPushToken(token: String, bundle: String): RegisterPushTokenResponse
-    suspend fun requestCode(userPhone: String, deviceToken: String): RequestCodeResponse
+    suspend fun requestCode(userPhone: String, deviceToken: String, method: String? = null): RequestCodeResponse
     suspend fun confirmCode(userPhone: String, smsCode: String, deviceToken: String): ConfirmCodeResponse
     suspend fun checkPhone(userPhone: String, deviceToken: String): ConfirmCodeResponse
     suspend fun sendName(name: String, patronymic: String?, last: String?): SendNameResponse

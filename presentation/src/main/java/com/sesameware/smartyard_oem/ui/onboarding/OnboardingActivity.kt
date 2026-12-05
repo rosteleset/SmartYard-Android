@@ -99,19 +99,38 @@ class OnboardingActivity : CommonActivity() {
             adapter = OnboardingPageAdapter(pages)
             (getChildAt(0) as RecyclerView).overScrollMode = RecyclerView.OVER_SCROLL_NEVER
         }
-        binding.viewPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                super.onPageSelected(position)
-                binding.pageIndicatorView.selection = position
-                if (position == pages.count() - 1) {
-                    binding.nextButton.isInvisible = true
-                    binding.completeButton.isInvisible = false
-                } else {
-                    binding.nextButton.isInvisible = false
-                    binding.completeButton.isInvisible = true
-                }
+        binding.pageIndicatorView.setSelected(binding.viewPager.currentItem)
+        binding.viewPager.registerOnPageChangeCallback(pageChangeCallback)
+    }
+
+    private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
+        override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+            binding.pageIndicatorView.onPageScrolled(position, positionOffset)
+        }
+
+        override fun onPageScrollStateChanged(state: Int) {
+            if (state == ViewPager2.SCROLL_STATE_IDLE) {
+                binding.pageIndicatorView.setSelected(binding.viewPager.currentItem)
             }
-        })
+        }
+
+        override fun onPageSelected(position: Int) {
+            if (binding.viewPager.scrollState == ViewPager2.SCROLL_STATE_IDLE) {
+                binding.pageIndicatorView.selection = position
+            }
+            if (position == pages.count() - 1) {
+                binding.nextButton.isInvisible = true
+                binding.completeButton.isInvisible = false
+            } else {
+                binding.nextButton.isInvisible = false
+                binding.completeButton.isInvisible = true
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        binding.viewPager.unregisterOnPageChangeCallback(pageChangeCallback)
+        super.onDestroy()
     }
 
     private fun displayNextPage() {

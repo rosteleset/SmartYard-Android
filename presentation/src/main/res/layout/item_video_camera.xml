@@ -31,7 +31,7 @@
         android:layout_marginStart="8dp"
         android:background="@drawable/ic_round"
         android:gravity="center"
-        android:textColor="@color/on_filled"
+        android:textColor="@color/on_flooded"
         android:textStyle="bold"
         tools:text="@string/cctv_count_sample" />
 

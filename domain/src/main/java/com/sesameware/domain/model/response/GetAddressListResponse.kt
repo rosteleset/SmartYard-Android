@@ -31,7 +31,7 @@ data class Address(
         @param:Json(name = "doorId")
         val doorId: Int = 0, // 0
         @param:Json(name = "entrance")
-        val entrance: String = "", // 1
+        val entranceId: Int = -1, // 1
         @param:Json(name = "icon")
         val icon: String = "", // barrier
         @param:Json(name = "name")

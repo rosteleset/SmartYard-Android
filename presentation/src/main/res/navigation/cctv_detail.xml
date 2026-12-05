@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cctv_detail"
+    app:startDestination="@id/OnlineFragment">
+
+    <fragment
+        android:id="@+id/OnlineFragment"
+        android:name="com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.CCTVOnlineTabFragment"
+        android:label="fragment_cctv_detail_online"
+        tools:layout="@layout/fragment_cctv_online_tab" >
+        <action
+            android:id="@+id/action_OnlineFragment_to_ArchCalFragment"
+            app:destination="@id/ArchCalFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/ArchCalFragment"
+        android:name="com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.arhive.CCTVArchiveTabCalendarFragment"
+        android:label="fragment_cctv_archive_tab_calendar"
+        tools:layout="@layout/fragment_cctv_archive_tab_calendar" >
+        <argument
+            android:name="selectedCamera"
+            app:argType="com.sesameware.domain.model.response.CCTVData" />
+    </fragment>
+
+</navigation>

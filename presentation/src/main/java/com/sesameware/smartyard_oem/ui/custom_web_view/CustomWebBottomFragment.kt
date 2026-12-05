@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebViewClient
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCustomWebBottomBinding
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
+import com.sesameware.smartyard_oem.ui.applyConfiguredTheme
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import timber.log.Timber
@@ -69,6 +71,9 @@ class CustomWebBottomFragment : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        val bgColor = ContextCompat.getColor(requireContext(), R.color.shaded_background)
+        binding.wvExtBottom.setBackgroundColor(bgColor)
+        binding.wvExtBottom.applyConfiguredTheme()
         binding.wvExtBottom.settings.javaScriptEnabled = true
         binding.wvExtBottom.settings.allowContentAccess = true
         binding.wvExtBottom.settings.allowFileAccess = true

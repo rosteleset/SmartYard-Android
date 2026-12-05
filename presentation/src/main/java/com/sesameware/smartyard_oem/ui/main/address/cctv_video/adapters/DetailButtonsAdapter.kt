@@ -18,7 +18,7 @@ class DetailButtonsAdapter(
     private val mCallback: listenerGeneric<Int>
 ) : RecyclerView.Adapter<DetailButtonsAdapter.DetailButtonsViewHolder>() {
 
-    val colorWhite = ContextCompat.getColor(context, R.color.on_filled)
+    val colorWhite = ContextCompat.getColor(context, R.color.on_flooded)
     val colorBlack = ContextCompat.getColor(context, R.color.accent)
     val adapter = this
 

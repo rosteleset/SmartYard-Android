@@ -16,11 +16,18 @@ import com.sesameware.domain.interactors.IssueInteractor
 import com.sesameware.domain.model.request.CreateIssuesRequest
 import com.sesameware.domain.model.request.CreateIssuesRequestV2
 import com.sesameware.domain.model.request.IssueTypeV2
-import com.sesameware.domain.model.response.CCTVCityCameraData
+import com.sesameware.domain.model.response.CCTVData
 import com.sesameware.domain.model.response.CCTVYoutubeData
+import com.sesameware.domain.model.response.ParkingSummary
 import com.sesameware.domain.utils.listenerEmpty
 import com.sesameware.smartyard_oem.ui.main.BaseIssueViewModel
 import com.sesameware.smartyard_oem.ui.main.IssueOrigin
+import com.sesameware.smartyard_oem.ui.common.player.StreamSourceConfig
+import com.sesameware.smartyard_oem.ui.common.player.streamConfig
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 class CityCamerasViewModel(
     private val state: SavedStateHandle,
@@ -29,27 +36,75 @@ class CityCamerasViewModel(
     issueInteractor: IssueInteractor,
     private val preferenceStorage: PreferenceStorage
 ) : BaseIssueViewModel(geoInteractor, issueInteractor) {
-    var cityCameraList = listOf<CCTVCityCameraData>()
-    val chosenCamera = state.getLiveData<CCTVCityCameraData?>(chosenCityCamera_Key, null)
+    var cameraList = listOf<CCTVData>()
+    val chosenCamera = state.getLiveData<CCTVData?>(chosenCityCamera_Key, null)
     var eventList = mutableListOf<CCTVYoutubeData>()
+        private set
+    private val _events = MutableLiveData<List<CCTVYoutubeData>>(emptyList())
+    val events: LiveData<List<CCTVYoutubeData>> get() = _events
+    private val _eventsError = MutableLiveData<Exception?>(null)
+    val eventsError: LiveData<Exception?> get() = _eventsError
+    private val _streamConfig = MutableLiveData<StreamSourceConfig?>(null)
+    val streamConfig: LiveData<StreamSourceConfig?> get() = _streamConfig
+    private val _streamError = MutableLiveData<Exception?>(null)
+    val streamError: LiveData<Exception?> get() = _streamError
+    private val _streamLoading = MutableLiveData(false)
+    val streamLoading: LiveData<Boolean> get() = _streamLoading
+    private var streamJob: Job? = null
+    private var eventsJob: Job? = null
     private val _isFullScreen = MutableLiveData<Boolean>(false)
     val isFullscreen: LiveData<Boolean> get() = _isFullScreen
-    private val _isMuted = MutableLiveData<Boolean>(true)
-    val isMuted: LiveData<Boolean> get() = _isMuted
     var camerasBoundingBox: BoundingBox? = null
+
+    // Parking Summaries newer than overview, by camera id, taken from cctv/parking responses
+    private val _parkingSummaries = MutableLiveData<Map<Int, ParkingSummary>>(emptyMap())
+    val parkingSummaries: LiveData<Map<Int, ParkingSummary>> get() = _parkingSummaries
 
     fun setFullscreen(flag: Boolean) {
         _isFullScreen.value = flag
     }
 
-    fun mute(flag: Boolean) {
-        _isMuted.value = flag
+    // Ready URLs are not saved: Forpost links may only be used once.
+    fun loadCamera(camera: CCTVData) {
+        streamJob?.cancel()
+        _streamConfig.value = null
+        _streamError.value = null
+        _streamLoading.value = true
+        streamJob = viewModelScope.launch {
+            try {
+                val config = cctvInteractor.streamConfig(camera)
+                coroutineContext.ensureActive()
+                _streamConfig.value = config
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                coroutineContext.ensureActive()
+                _streamError.value = e
+            } finally {
+                if (coroutineContext[Job]?.isActive == true) {
+                    _streamLoading.value = false
+                }
+            }
+        }
+    }
+
+    fun clearCameraScreen() {
+        streamJob?.cancel()
+        streamJob = null
+        eventsJob?.cancel()
+        eventsJob = null
+        _streamConfig.value = null
+        _streamError.value = null
+        _streamLoading.value = false
+        _eventsError.value = null
+        eventList = mutableListOf()
+        _events.value = emptyList()
     }
 
     fun getCityCameras(onComplete: listenerEmpty) {
         viewModelScope.withProgress {
             cctvInteractor.getCCTVOverview()?.let {
-                cityCameraList = it.toList().filter {cityCamera ->
+                cameraList = it.toList().filter { cityCamera ->
                     cityCamera.latitude != null && cityCamera.longitude != null
                 }
                 onComplete()
@@ -57,21 +112,38 @@ class CityCamerasViewModel(
         }
     }
 
+    fun updateParkingSummary(cameraId: Int, summary: ParkingSummary) {
+        _parkingSummaries.value = _parkingSummaries.value.orEmpty() + (cameraId to summary)
+    }
+
+    // The latest known Parking Summary of a camera, or null for an ordinary city camera
+    fun parkingSummary(camera: CCTVData): ParkingSummary? =
+        camera.parking?.let { _parkingSummaries.value?.get(camera.id) ?: it }
+
     fun chooseCityCamera(index: Int) {
-        if (0 <= index && index < cityCameraList.size) {
-            state.set(chosenCityCamera_Key, cityCameraList[index])
+        if (0 <= index && index < cameraList.size) {
+            state.set(chosenCityCamera_Key, cameraList[index])
         }
     }
 
-    fun getEvents(id: Int?, onComplete: listenerEmpty) {
-        viewModelScope.withProgress {
-            eventList.clear()
-            eventList = cctvInteractor.getCCTVYoutube(id)?.toMutableList() ?: mutableListOf()
-            eventList.sortByDescending {
-                it.eventTime
+    fun getEvents(id: Int?) {
+        eventsJob?.cancel()
+        _eventsError.value = null
+        eventList = mutableListOf()
+        _events.value = emptyList()
+        eventsJob = viewModelScope.launch {
+            try {
+                val events = cctvInteractor.getCCTVYoutube(id).orEmpty()
+                    .sortedByDescending { it.eventTime }
+                coroutineContext.ensureActive()
+                eventList = events.toMutableList()
+                _events.value = events
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                coroutineContext.ensureActive()
+                _eventsError.value = e
             }
-
-            onComplete()
         }
     }
 
@@ -117,7 +189,6 @@ class CityCamerasViewModel(
 
     companion object {
         private const val chosenCityCamera_Key = "chosenCityCamera_Key"
-        private const val eventList_Key = "eventList_Key"
         private val origin = IssueOrigin.CITY_CAMERAS
 
         //количество подгружаемых происшествий

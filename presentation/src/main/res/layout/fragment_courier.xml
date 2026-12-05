@@ -31,9 +31,9 @@
 
         <TextView
             android:id="@+id/tvIssueHeader"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginHorizontal="16dp"
             android:text="@string/address_verification_courier_block1_title"
             android:textColor="@color/accent"
             android:textSize="18sp"
@@ -42,7 +42,8 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintHorizontal_bias="0"
             app:layout_constraintStart_toEndOf="@+id/ivIssueIcon"
-            app:layout_constraintTop_toTopOf="@+id/ivIssueIcon" />
+            app:layout_constraintTop_toTopOf="@+id/ivIssueIcon"
+            tools:text="Unfortunately, Google Pay is not available on this phone"/>
 
         <TextView
             android:id="@+id/tvIssueCaption"
@@ -75,9 +76,9 @@
 
         <TextView
             android:id="@+id/tvScanQrHeader"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginHorizontal="16dp"
             android:text="@string/address_verification_courier_block2_title"
             android:textColor="@color/accent"
             android:textSize="18sp"
@@ -119,9 +120,9 @@
 
         <TextView
             android:id="@+id/tvEnjoyHeader"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
+            android:layout_marginHorizontal="16dp"
             android:text="@string/address_verification_courier_block3_title"
             android:textColor="@color/accent"
             android:textSize="18sp"

@@ -1,13 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+
+    <!-- For proxy certificates (Charles/mitmproxy) -->
     <debug-overrides>
         <trust-anchors>
-            <!-- Trust user added CAs while debuggable only -->
             <certificates src="user" />
         </trust-anchors>
     </debug-overrides>
+
+    <!-- Base policy -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Alexey IPs -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">openptmap.org</domain>
         <domain includeSubdomains="true">192.168.13.59</domain>
         <domain includeSubdomains="true">192.168.88.249</domain>
     </domain-config>
+
+    <!-- НСПК, платежные агрегаторы, 3DS-процессинги и банки РФ -->
+    <domain-config cleartextTrafficPermitted="false">
+        <!-- НСПК / СБП / Мир -->
+        <domain includeSubdomains="true">nspk.ru</domain>
+        <domain includeSubdomains="true">mironline.ru</domain>
+        <domain includeSubdomains="true">privetmir.ru</domain>
+
+        <!-- Крупнейшие банки РФ (эквайринг, Pay-кнопки и 3-D Secure) -->
+        <domain includeSubdomains="true">sberbank.ru</domain>
+        <domain includeSubdomains="true">sber.ru</domain>
+        <domain includeSubdomains="true">tbank.ru</domain>
+        <domain includeSubdomains="true">tinkoff.ru</domain>
+        <domain includeSubdomains="true">vtb.ru</domain>
+        <domain includeSubdomains="true">bm.ru</domain>
+        <domain includeSubdomains="true">alfabank.ru</domain>
+        <domain includeSubdomains="true">gazprombank.ru</domain>
+        <domain includeSubdomains="true">gpb.ru</domain>
+        <domain includeSubdomains="true">psbank.ru</domain>
+        <domain includeSubdomains="true">rshb.ru</domain>
+        <domain includeSubdomains="true">sovcombank.ru</domain>
+        <domain includeSubdomains="true">mtsbank.ru</domain>
+        <domain includeSubdomains="true">uralsib.ru</domain>
+        <domain includeSubdomains="true">bspb.ru</domain>
+        <domain includeSubdomains="true">rsb.ru</domain>
+        <domain includeSubdomains="true">pochtabank.ru</domain>
+        <domain includeSubdomains="true">raiffeisen.ru</domain>
+        <domain includeSubdomains="true">ozon.ru</domain>
+        <domain includeSubdomains="true">yandex.ru</domain>
+
+        <!-- Популярные платежные агрегаторы (оставьте нужные или добавьте свой) -->
+        <domain includeSubdomains="true">yookassa.ru</domain>
+        <domain includeSubdomains="true">yoomoney.ru</domain>
+        <domain includeSubdomains="true">cloudpayments.ru</domain>
+        <domain includeSubdomains="true">robokassa.ru</domain>
+        <domain includeSubdomains="true">paykeeper.ru</domain>
+        <domain includeSubdomains="true">paymaster.ru</domain>
+        <domain includeSubdomains="true">best2pay.net</domain>
+        <domain includeSubdomains="true">best2pay.ru</domain>
+
+        <!-- Популярные процессинги 3-D Secure (для средних/региональных банков) -->
+        <domain includeSubdomains="true">cft.ru</domain>
+        <domain includeSubdomains="true">cardstandard.ru</domain>
+        <domain includeSubdomains="true">multicarta.ru</domain>
+        <domain includeSubdomains="true">koronapay.com</domain>
+        <domain includeSubdomains="true">bpc.ru</domain>
+
+        <trust-anchors>
+            <certificates src="@raw/russian_trusted_root_ca" />
+            <certificates src="@raw/russian_trusted_sub_ca" />
+            <certificates src="@raw/russian_trusted_sub_ca_2024" />
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+
 </network-security-config>

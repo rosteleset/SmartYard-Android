@@ -9,16 +9,52 @@
     android:clipToPadding="false"
     tools:context=".ui.main.address.cctv_video.EntranceCameraFragment">
 
-    <com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerView
-        android:id="@+id/cctvPlayerView"
+    <ImageView
+        android:id="@+id/cameraPreview"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:importantForAccessibility="no" />
+
+    <com.sesameware.smartyard_oem.ui.main.address.cctv_video.TouchInterceptorZoomLayout
+        android:id="@+id/zlOnline"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerView
+            android:id="@+id/cctvPlayerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+    </com.sesameware.smartyard_oem.ui.main.address.cctv_video.TouchInterceptorZoomLayout>
 
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
         tools:src="@tools:sample/backgrounds/scenic"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <ProgressBar
+        android:id="@+id/mProgress"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:padding="8dp"
+        android:background="@drawable/background_round"
+        android:indeterminateTint="@color/on_filled"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/ivNoStream"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:padding="8dp"
+        android:background="@drawable/background_dark_round"
+        app:srcCompat="@drawable/ic_no_photography_24"
         android:visibility="gone"
         tools:visibility="visible" />
 
@@ -76,5 +112,10 @@
         android:src="@drawable/ic_log"
         android:visibility="gone"
         tools:visibility="visible" />
+
+    <FrameLayout
+        android:id="@+id/entrancePlayerLogContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
 </FrameLayout>

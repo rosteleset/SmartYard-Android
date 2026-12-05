@@ -49,12 +49,13 @@ class AuthRepositoryImpl(
 
     override suspend fun requestCode(
         userPhone: String,
-        deviceToken: String
+        deviceToken: String,
+        method: String?
     ): RequestCodeResponse {
         return safeApiCall {
             teledomApi.requestCode(
                 DataModule.BASE_URL + "user/requestCode",
-                RequestCodeRequest(userPhone, deviceToken)).getResponseBody()
+                RequestCodeRequest(userPhone, deviceToken, method)).getResponseBody()
         }
     }
 

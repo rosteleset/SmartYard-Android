@@ -104,6 +104,8 @@
     <string name="input_address_title">Manzilni kiriting</string>
     <string name="input_address_ok">Mavjud xizmatlarni tekshirish</string>
     <string name="input_address_text_qr">Meni QR-kod bor</string>
+    <string name="input_address_dialog_yes">Ha</string>
+    <string name="input_address_dialog_no">Yo\'q</string>
 
     <!-- Потверждение адреса -->
     <string name="address_verification_title">Manzilni tasdiqlash</string>
@@ -239,6 +241,8 @@
     <string name="add_widget">Vidjetni qo‘shish</string>
     <string name="error_map_permission">Kerakli ruxsatlarsiz xaritani ishga tushirmasdan</string>
     <string name="address_choose_camera_title">Kamerani tanlang</string>
+    <string name="cctv_terminal_error_ssl">SSL/TLS sertifikati xatosi</string>
+    <string name="cctv_terminal_error_unavailable">Kamera mavjud emas</string>
     <string name="cctv_detail_tab_online">Onlayn</string>
     <string name="cctv_detail_tab_archive">Arxiv</string>
     <string name="cctv_detail_tab_archive_is_missing">Arxiv yo‘q</string>
@@ -267,6 +271,15 @@
     <string name="city_camera_events">Voqealar</string>
     <string name="city_camera_events_count">Voqealar (%d)</string>
     <string name="city_camera_request_record">Yozuv so‘rash</string>
+    <string name="parking_card_free">%2$d tadan %1$d ta joy bo‘sh</string>
+    <string name="parking_updated_today">%1$s da yangilangan</string>
+    <string name="parking_updated_date">%1$s, %2$s da yangilangan</string>
+    <string name="parking_old_warning">maʼlumotlar eskirgan boʻlishi mumkin</string>
+    <string name="parking_route">Yo‘nalish qurish</string>
+    <string name="parking_refresh">Yangilash</string>
+    <string name="parking_unavailable">Avtoturargoh maʼlumotlari hozircha mavjud emas</string>
+    <string name="parking_area_free">%1$s — %3$d tadan %2$d ta bo‘sh</string>
+    <string name="parking_back">Orqaga</string>
     <string name="city_camera_send_request">So‘rovnoma jo‘natish</string>
     <string name="city_camera_scroll_up">Yuqoriga o‘tish</string>
     <string name="city_camera_load_more">+ Yana yuklash(%d)</string>
@@ -553,6 +566,7 @@
     <string name="tracked_events_delete_confirm_message">Haqiqatan ham bu hodisani kuzatishni to‘xtatmoqchimisiz \"%1$s\"?</string>
     <string name="tracked_events_delete_confirm_positive">O‘chirish</string>
     <string name="tracked_events_delete_confirm_negative">Bekor qilish</string>
+    <string name="tracked_events_edit_comment_title">Izohni tahrirlash</string>
 
     <!-- События -->
     <string name="event_log_track_group">Guruhni kuzatish</string>

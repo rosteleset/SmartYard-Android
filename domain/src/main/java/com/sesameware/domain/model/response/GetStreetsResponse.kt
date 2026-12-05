@@ -2,9 +2,9 @@ package com.sesameware.domain.model.response
 
 import com.google.gson.annotations.SerializedName
 
-typealias GetStreetsResponse = ApiResult<List<StreetsData>?>
+typealias GetStreetsResponse = ApiResult<List<StreetData>?>
 
-data class StreetsData(
+data class StreetData(
     @SerializedName("name")
     val name: String = "", // Коммунальная
     @SerializedName("streetId")

@@ -46,16 +46,7 @@ data class PushCallData(
     val title: String
         get() = _title ?: ""
 
-    private val mediaServerType: MediaServerType
-        get() {
-            return when (videoServer) {
-                MediaServerType.MEDIA_TYPE_NIMBLE -> MediaServerType.NIMBLE
-                MediaServerType.MEDIA_TYPE_MACROSCOP -> MediaServerType.MACROSCOP
-                MediaServerType.MEDIA_TYPE_FORPOST -> MediaServerType.FORPOST
-                MediaServerType.MEDIA_TYPE_SESAMEWARE -> MediaServerType.SESAMEWARE
-                else -> MediaServerType.FLUSSONIC
-            }
-        }
+    private val mediaServerType: MediaServerType get() = MediaServerType.from(videoServer)
     val webRtcVideoUrl: String get() =
         when (mediaServerType) {
             else -> if (videoStream.isBlank()) "" else "$videoStream/whep?token=$videoToken"

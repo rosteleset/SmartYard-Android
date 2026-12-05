@@ -4,19 +4,20 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
+import androidx.navigation.NavController
+import com.sesameware.smartyard_oem.ui.main.BottomNavProvider
+import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
-import androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener
+import com.google.android.material.tabs.TabLayout
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCctvDetailBinding
-import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
-import com.sesameware.smartyard_oem.ui.main.address.addressVerification.TabAdapter
-import com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.CCTVOnlineTabFragment
-import com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.arhive.CCTVArchiveTabCalendarFragment
+import com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.CCTVOnlineTabFragmentDirections
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
 import org.koin.java.KoinJavaComponent.injectOrNull
-import timber.log.Timber
 
 class CCTVDetailFragment : Fragment() {
     private var _binding: FragmentCctvDetailBinding? = null
@@ -24,6 +25,10 @@ class CCTVDetailFragment : Fragment() {
     private val delegate: CctvDetailDelegate? by injectOrNull(CctvDetailDelegate::class.java)
 
     private val mCCTVViewModel: CCTVViewModel by sharedStateViewModel()
+    private var normalConstraints: ConstraintSet? = null
+    private var onlineFullscreen = false
+    private var nestedNavController: NavController? = null
+    private var destinationListener: NavController.OnDestinationChangedListener? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -31,60 +36,73 @@ class CCTVDetailFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentCctvDetailBinding.inflate(inflater, container, false)
-        Timber.d("debug_dmm onCreateView")
+        // Fullscreen must not retain the detail screen's bottom navigation padding.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bottom = if (onlineFullscreen) 0 else maxOf(
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()).bottom,
+                (activity as? BottomNavProvider)?.getBottomNavHeight() ?: 0
+            )
+            view.setPadding(0, 0, 0, bottom)
+            insets
+        }
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
-        Timber.d("debug_dmm onViewCreated")
-        setupUi(childFragmentManager)
+        normalConstraints = ConstraintSet().also { it.clone(binding.detailContent) }
+        bindViews()
         setupObserve()
     }
 
-    private fun setupUi(fm: FragmentManager) {
-        binding.contentWrap.applyBottomNavInsetsToPadding()
+    private fun bindViews() {
         binding.ivBack.setOnClickListener {
             this.findNavController().popBackStack()
         }
 
-        val adapter = TabAdapter(fm)
-        Timber.d("debug_dmm __new adapter CCTVDetailFragment")
-        adapter.addFragment(
-            CCTVOnlineTabFragment.newInstance(),
-            resources.getString(R.string.cctv_detail_tab_online)
-        )
-        adapter.addFragment(
-            CCTVArchiveTabCalendarFragment.newInstance(),
-            resources.getString(R.string.cctv_detail_tab_archive)
-        )
-        binding.viewPager.adapter = adapter
-        binding.tabLayout.setupWithViewPager(binding.viewPager)
-        binding.tabLayout.getTabAt(1)?.view?.isEnabled = false
-        binding.viewPager.addOnPageChangeListener(object : SimpleOnPageChangeListener() {
-            override fun onPageSelected(position: Int) {
-                mCCTVViewModel.setCurrentTabPosition(position)
-                setupTabs(adapter, position)
+        val nestedNavHostFragment = childFragmentManager.findFragmentById(R.id.cctvDetailNavHost) as NavHostFragment
+        val nestedNavController = nestedNavHostFragment.navController
+        this.nestedNavController = nestedNavController
+
+        binding.tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                when (tab.position) {
+                    0 -> {
+                        if (nestedNavController.currentDestination?.id == R.id.ArchCalFragment) {
+                            nestedNavController.popBackStack()
+                        }
+                    }
+                    1 -> {
+                        if (nestedNavController.currentDestination?.id == R.id.OnlineFragment) {
+                            mCCTVViewModel.chosenCamera.value?.let {
+                                val action = CCTVOnlineTabFragmentDirections
+                                    .actionOnlineFragmentToArchCalFragment(it)
+                                nestedNavController.navigate(action)
+                            }
+                        }
+                    }
+                }
             }
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {}
+
+            override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
-        binding.viewPager.setCurrentItem(mCCTVViewModel.currentTabId, false)
 
-        delegate?.extendConfig(binding)
-    }
-
-    private fun setupTabs(adapter: TabAdapter, position: Int) {
-        val onlineTabFragment =
-            adapter.getItem(CCTVViewModel.ONLINE_TAB_POSITION) as CCTVOnlineTabFragment
-        when (position) {
-            CCTVViewModel.ARCHIVE_TAB_POSITION -> {
-                Timber.d("__Q__   call onlineTabFragment.releasePlayer from setupTabs")
-                onlineTabFragment.releasePlayer()
+        destinationListener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            val expectedPosition = when (destination.id) {
+                R.id.OnlineFragment -> 0
+                R.id.ArchCalFragment -> 1
+                else -> -1
             }
-            CCTVViewModel.ONLINE_TAB_POSITION -> {
-                mCCTVViewModel.chosenCamera.postValue(mCCTVViewModel.chosenCamera.value)
+
+            if (expectedPosition != -1 && binding.tabLayout.selectedTabPosition != expectedPosition) {
+                binding.tabLayout.getTabAt(expectedPosition)?.select()
             }
         }
+
+        destinationListener?.let(nestedNavController::addOnDestinationChangedListener)
+        delegate?.extendConfig(binding)
     }
 
     private fun setupObserve() {
@@ -98,12 +116,9 @@ class CCTVDetailFragment : Fragment() {
         ) {
             binding.tvTitleSub.text = it?.address
         }
-        mCCTVViewModel.closedRangeCalendar.observe(
+        mCCTVViewModel.hasArchive.observe(
             viewLifecycleOwner
-        ) {
-            val hasArchive = mCCTVViewModel.availableRanges.isNotEmpty()
-            binding.viewPager.scrollEnabled = hasArchive
-
+        ) { hasArchive ->
             val tab = binding.tabLayout.getTabAt(1) ?: return@observe
 
             tab.view.isEnabled = hasArchive
@@ -116,21 +131,44 @@ class CCTVDetailFragment : Fragment() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
+    internal val fullscreenAnimationRoot get() = binding.root
+    internal val fullscreenFadingViews get() = listOf<View>(
+        binding.imageView, binding.ivBack, binding.tvTitle, binding.tvTitleSub, binding.tabLayout
+    )
 
-        Timber.d("debug_dmm onPause")
-    }
-
-    override fun onStop() {
-        super.onStop()
-
-        Timber.d("debug_dmm onStop")
+    /** Expand the tab host itself, rather than just enlarging a child inside its header bounds. */
+    fun setOnlineFullscreen(fullscreen: Boolean) {
+        if (_binding == null || onlineFullscreen == fullscreen) return
+        onlineFullscreen = fullscreen
+        if (fullscreen) {
+            ConstraintSet().apply {
+                clone(binding.detailContent)
+                for (id in intArrayOf(R.id.imageView, R.id.ivBack, R.id.tvTitle, R.id.tvTitleSub)) {
+                    setVisibility(id, View.INVISIBLE)
+                }
+                clear(R.id.contentWrap, ConstraintSet.TOP)
+                connect(R.id.contentWrap, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP)
+                setMargin(R.id.contentWrap, ConstraintSet.TOP, 0)
+                applyTo(binding.detailContent)
+            }
+            binding.tabLayout.visibility = View.GONE
+            binding.contentWrap.setBackgroundColor(android.graphics.Color.BLACK)
+        } else {
+            normalConstraints?.applyTo(binding.detailContent)
+            binding.tabLayout.visibility = View.VISIBLE
+            binding.contentWrap.setBackgroundResource(R.drawable.background_surface_inverted)
+        }
+        if (fullscreen) binding.root.setPadding(0, 0, 0, 0)
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     override fun onDestroyView() {
+        destinationListener?.let { nestedNavController?.removeOnDestinationChangedListener(it) }
+        destinationListener = null
+        nestedNavController = null
+        normalConstraints = null
+        onlineFullscreen = false
         super.onDestroyView()
-
         _binding = null
     }
 }

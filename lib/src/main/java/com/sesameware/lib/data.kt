@@ -1,13 +1,10 @@
 package com.sesameware.lib
 
-import android.graphics.Bitmap
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
-import org.threeten.bp.ZoneOffset
 import org.threeten.bp.ZonedDateTime
 import org.threeten.bp.format.DateTimeFormatter
 
-typealias HashBitmap = HashMap<Int, Bitmap?>
 typealias SeekListener = (Double) -> Unit
 typealias SelectionListener = (LocalDateTime, LocalDateTime) -> Unit
 data class TimeInterval(

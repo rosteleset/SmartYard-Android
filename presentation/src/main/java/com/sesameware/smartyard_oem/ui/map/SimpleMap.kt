@@ -39,9 +39,12 @@ data class MarkerData(
     val type: MarkerType,
     val position: LatLng,
     val title: String = "",
-    val index: Int? = null
+    val index: Int? = null,
+    val label: String? = null // drawn instead of the icon, used by parking markers
 )
 enum class MarkerType(val drawable: Int, val zIndex: Float, val anchor: Array<Float> = arrayOf(0.5f, 0.5f)) {
     Camera(R.drawable.ic_map_camera, 3F, arrayOf(0.5f, 0.5f)),
-    CityCamera(R.drawable.ic_map_city_camera, 3F, arrayOf(0.5f, 0.5f))
+    CityCamera(R.drawable.ic_map_city_camera, 3F, arrayOf(0.5f, 0.5f)),
+    ParkingCamera(R.drawable.ic_map_parking_camera, 3F, arrayOf(0.5f, 0.5f)),
+    OldParkingCamera(R.drawable.ic_map_parking_camera_old, 3F, arrayOf(0.5f, 0.5f))
 }

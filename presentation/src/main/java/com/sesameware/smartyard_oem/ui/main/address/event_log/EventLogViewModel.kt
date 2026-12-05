@@ -4,19 +4,22 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.sesameware.data.DataModule
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.threeten.bp.LocalDate
-import org.threeten.bp.format.DateTimeFormatter
 import com.sesameware.domain.interactors.AddressInteractor
+import com.sesameware.domain.interactors.CCTVInteractor
 import com.sesameware.domain.interactors.FRSInteractor
+import com.sesameware.domain.model.response.CCTVData
 import com.sesameware.domain.model.response.GroupData
 import com.sesameware.domain.model.response.MediaServerType
 import com.sesameware.domain.model.response.Plog
 import com.sesameware.smartyard_oem.Event
 import com.sesameware.smartyard_oem.GenericViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.threeten.bp.LocalDate
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
+import org.threeten.bp.ZonedDateTime
+import org.threeten.bp.format.DateTimeFormatter
 import timber.log.Timber
 
 data class Flat(
@@ -46,22 +49,12 @@ data class DoorphoneData(
     val token: String,
     val serverType: MediaServerType,
     val hasSound: Boolean
-) {
-    fun getHlsAt(time: LocalDateTime, durationSeconds: Long, timeZone: String): String {
-        val zoned = time.atZone(ZoneId.of(timeZone))
-        val timeStamp = zoned.toEpochSecond()
-        return when (serverType) {
-            MediaServerType.NIMBLE -> "$url/playlist_dvr_range-$timeStamp-$durationSeconds.m3u8?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP -> "$url&$token"
-            MediaServerType.FORPOST -> "$url&$token"
-            else -> "$url/index-$timeStamp-$durationSeconds.m3u8?token=$token"
-        }
-    }
-}
+)
 
 class EventLogViewModel(
     private val addressInteractor: AddressInteractor,
-    private val frsInteractor: FRSInteractor
+    private val frsInteractor: FRSInteractor,
+    private val cctvInteractor: CCTVInteractor
 ) : GenericViewModel() {
 
     var address: String = ""  //адрес дома
@@ -100,6 +93,25 @@ class EventLogViewModel(
     var camMapData = hashMapOf<Int, DoorphoneData>()
     var altCamData = hashMapOf<Int, DoorphoneData>()
     var camMapDataByEntrance = hashMapOf<Int, DoorphoneData>()
+
+    suspend fun getEventHlsUrl(doorphone: DoorphoneData, time: LocalDateTime, durationSeconds: Long): String {
+        val cctvData = CCTVData(
+            id = -1,
+            name = "",
+            latitude = null,
+            longitude = null,
+            token = doorphone.token,
+            url = doorphone.url,
+            _serverType = doorphone.serverType.value,
+            _hasSound = doorphone.hasSound
+        )
+        val timestampMs = ZonedDateTime.of(time, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
+        return try {
+            cctvInteractor.getArchiveStreamUrl(cctvData, timestampMs, durationSeconds, DataModule.serverTz)
+        } catch (e: Exception) {
+            ""
+        }
+    }
 
     var faceIdToUrl = hashMapOf<Int, String>()
     var faceIdToGroupId = hashMapOf<Int, Int>()

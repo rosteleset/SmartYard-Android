@@ -4,10 +4,10 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.sesameware.domain.interactors.GeoInteractor
 import com.sesameware.domain.model.CommonError
-import com.sesameware.domain.model.response.HousesData
+import com.sesameware.domain.model.response.HouseData
 import com.sesameware.domain.model.response.LocationData
 import com.sesameware.domain.model.response.ServicesData
-import com.sesameware.domain.model.response.StreetsData
+import com.sesameware.domain.model.response.StreetData
 import com.sesameware.smartyard_oem.Event
 import com.sesameware.smartyard_oem.GenericViewModel
 
@@ -22,10 +22,10 @@ class InputAddressViewModel(
     val cityList = MutableLiveData<List<LocationData>>()
     val progressCity = MutableLiveData<Boolean>()
 
-    val streetList = MutableLiveData<List<StreetsData>>()
+    val streetList = MutableLiveData<List<StreetData>>()
     val progressStreet = MutableLiveData<Boolean>()
 
-    val houseList = MutableLiveData<List<HousesData>>()
+    val houseList = MutableLiveData<List<HouseData>>()
     val progressHouse = MutableLiveData<Boolean>()
 
     val confirmError = MutableLiveData<Event<CommonError>>()
@@ -50,7 +50,16 @@ class InputAddressViewModel(
         }
     }
 
-    fun getStreet(locationId: Int) {
+    fun clearStreets() {
+        streetList.value = emptyList()
+    }
+
+    fun clearHouses() {
+        houseList.value = emptyList()
+    }
+
+    fun getStreets(locationId: Int) {
+        clearStreets()
         progressStreet.postValue(true)
         viewModelScope.launchSimple({
             confirmError.value = Event(it)
@@ -63,6 +72,7 @@ class InputAddressViewModel(
     }
 
     fun getHouses(streetId: Int) {
+        clearHouses()
         progressHouse.postValue(true)
         viewModelScope.launchSimple({
             confirmError.value = Event(it)

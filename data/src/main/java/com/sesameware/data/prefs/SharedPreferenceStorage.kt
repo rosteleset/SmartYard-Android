@@ -38,6 +38,8 @@ interface PreferenceStorage {
     var nightModeHasChanged: Boolean
     var nightMode: NightMode
     var askedAboutLockedScreen: Boolean
+    var failedLlHlsUris: Set<String>?
+    var failedWhepUris: Set<String>?
 
     fun clear()
 }
@@ -74,6 +76,9 @@ class SharedPreferenceStorage constructor(
         const val PREFS_NIGHT_MODE_HAS_CHANGED = "PREFS_NIGHT_MODE_HAS_CHANGED"
         const val PREFS_NIGHT_MODE = "PREFS_THEME"
         const val PREFS_ASKED_ABOUT_LOCKED_SCREEN = "PREFS_ASKED_ABOUT_LOCKED_SCREEN"
+        // Versioned exact-source SHA-256 identities only. Never import legacy host blacklists.
+        const val PREFS_FAILED_LL_HLS_URIS = "PREFS_FAILED_LL_HLS_EXACT_SOURCE_V2"
+        const val PREFS_FAILED_WHEP_URIS = "PREFS_FAILED_WHEP_EXACT_SOURCE_V2"
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -143,6 +148,18 @@ class SharedPreferenceStorage constructor(
     override var askedAboutLockedScreen by BooleanPreference(prefs,
         PREFS_ASKED_ABOUT_LOCKED_SCREEN, false)
 
+    override var failedLlHlsUris: Set<String>? by SetPreference(
+        prefs,
+        PREFS_FAILED_LL_HLS_URIS,
+        getStringSetConverter()
+    )
+
+    override var failedWhepUris: Set<String>? by SetPreference(
+        prefs,
+        PREFS_FAILED_WHEP_URIS,
+        getStringSetConverter()
+    )
+
     override fun clear() {
         providerId = null
         providerConfig = null
@@ -158,6 +175,8 @@ class SharedPreferenceStorage constructor(
         nightModeHasChanged = false
         nightMode = if (featureNightModeIsEnabled) NightMode.FOLLOW_SYSTEM else NightMode.NO
         askedAboutLockedScreen = false
+        failedLlHlsUris = null
+        failedWhepUris = null
     }
 }
 
@@ -313,6 +332,11 @@ private fun getHouseIdPositionsConverter() : MapConverter<Int, Int> =
 private fun getExpandedHouseIdsConverter(): SetConverter<Int> =
     object : SetConverter<Int> {
         override fun fromString(s: String): Int = s.toInt()
+    }
+
+private fun getStringSetConverter(): SetConverter<String> =
+    object : SetConverter<String> {
+        override fun fromString(s: String): String = s
     }
 
 @Parcelize

@@ -37,8 +37,10 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.sesameware.domain.utils.doDelayed
 import com.sesameware.smartyard_oem.CommonActivity
+import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCustomWebViewBinding
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
+import com.sesameware.smartyard_oem.ui.applyConfiguredTheme
 import com.sesameware.smartyard_oem.ui.applyStatusBarInset
 import com.sesameware.smartyard_oem.ui.getStatusBarHeight
 import kotlinx.coroutines.launch
@@ -112,6 +114,9 @@ class CustomWebViewFragment : Fragment() {
         binding.srlCustomWebView.setOnChildScrollUpCallback { _, _ ->
             binding.wvExt.scrollY > 0
         }
+        val bgColor = ContextCompat.getColor(requireContext(), R.color.shaded_background)
+        binding.wvExt.setBackgroundColor(bgColor)
+        binding.wvExt.applyConfiguredTheme()
         binding.wvExt.clipToOutline = true
         binding.wvExt.settings.allowContentAccess = true
         binding.wvExt.settings.allowFileAccess = true

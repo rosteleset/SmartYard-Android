@@ -29,6 +29,7 @@ import com.sesameware.domain.model.response.Plog
 import com.sesameware.domain.model.response.TrackedEvent
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.ui.main.settings.faceSettings.compose.DeleteDialog
+import com.sesameware.smartyard_oem.ui.main.settings.faceSettings.compose.InputDialog
 import com.sesameware.smartyard_oem.ui.main.settings.trackedEvents.TrackedEventsViewModel
 
 @Composable
@@ -56,6 +57,7 @@ fun TrackedEventsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var eventToDelete by remember { mutableStateOf<TrackedEvent?>(null) }
+    var eventToEdit by remember { mutableStateOf<TrackedEvent?>(null) }
     val listState = rememberLazyListState()
 
     var previousIndex by remember { mutableIntStateOf(0) }
@@ -100,6 +102,20 @@ fun TrackedEventsScreen(
             },
             confirmText = stringResource(id = R.string.tracked_events_delete_confirm_positive),
             cancelText = stringResource(id = R.string.tracked_events_delete_confirm_negative)
+        )
+    }
+
+    eventToEdit?.let { event ->
+        InputDialog(
+            title = stringResource(id = R.string.tracked_events_edit_comment_title),
+            hint = stringResource(id = R.string.event_log_enter_comments),
+            initialValue = event.comments ?: "",
+            allowEmpty = true,
+            onDismiss = { eventToEdit = null },
+            onConfirm = { comment, _ ->
+                viewModel.updateComment(event, comment)
+                eventToEdit = null
+            }
         )
     }
 
@@ -200,6 +216,7 @@ fun TrackedEventsScreen(
                             items(state.events) { event ->
                                 TrackedEventItem(
                                     event = event,
+                                    onEdit = { eventToEdit = event },
                                     onDelete = { eventToDelete = event }
                                 )
                             }

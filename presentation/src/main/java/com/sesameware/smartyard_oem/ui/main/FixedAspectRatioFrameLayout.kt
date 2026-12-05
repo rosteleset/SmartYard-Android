@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.widget.FrameLayout
 import com.sesameware.smartyard_oem.R
+import timber.log.Timber
 
 class FixedAspectRatioFrameLayout @JvmOverloads constructor(
     context: Context,
@@ -14,6 +15,9 @@ class FixedAspectRatioFrameLayout @JvmOverloads constructor(
     var aspectRatio: Float = 0f
         private set
     private var dominantDimension: Int = DOMINANT_AUTO
+
+    private var onSizeReadyListener: ((width: Int, height: Int) -> Unit)? = null
+    private var isSizeNotified = false
 
     companion object {
         const val DOMINANT_WIDTH = 0
@@ -31,6 +35,7 @@ class FixedAspectRatioFrameLayout @JvmOverloads constructor(
                     R.styleable.FixedAspectRatioFrameLayout_dominantDimension,
                     DOMINANT_AUTO
                 )
+                Timber.d("Init: aspectRatio=$aspectRatio, dominantDimension=$dominantDimension")
             } finally {
                 typedArray.recycle()
             }
@@ -92,8 +97,6 @@ class FixedAspectRatioFrameLayout @JvmOverloads constructor(
             val newWidthSpec = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
             super.onMeasure(newWidthSpec, heightMeasureSpec)
         } else {
-            // Если размеры не зафиксированы жестко (например, wrap_content), 
-            // сначала измеряем детей стандартным образом
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             var resolvedWidth = measuredWidth
             var resolvedHeight = measuredHeight
@@ -104,16 +107,35 @@ class FixedAspectRatioFrameLayout @JvmOverloads constructor(
                 resolvedWidth = (resolvedHeight * aspectRatio).toInt()
             }
 
-            // Перезапускаем измерение с точными рассчитанными размерами
             val finalWidthSpec = MeasureSpec.makeMeasureSpec(resolvedWidth, MeasureSpec.EXACTLY)
             val finalHeightSpec = MeasureSpec.makeMeasureSpec(resolvedHeight, MeasureSpec.EXACTLY)
             super.onMeasure(finalWidthSpec, finalHeightSpec)
         }
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        Timber.v("onSizeChanged: $oldw x $oldh -> $w x $h")
+        if (w > 0 && h > 0 && !isSizeNotified) {
+            isSizeNotified = true
+            onSizeReadyListener?.invoke(w, h)
+            onSizeReadyListener = null
+        }
+    }
+
+    fun doOnSizeReady(listener: (width: Int, height: Int) -> Unit) {
+        if (width > 0 && height > 0) {
+            listener(width, height)
+        } else {
+            onSizeReadyListener = listener
+        }
+    }
+
     fun setAspectRatio(ratio: Float) {
         if (this.aspectRatio != ratio) {
+            Timber.d("setAspectRatio: $ratio")
             this.aspectRatio = ratio
+            isSizeNotified = false
             requestLayout()
         }
     }

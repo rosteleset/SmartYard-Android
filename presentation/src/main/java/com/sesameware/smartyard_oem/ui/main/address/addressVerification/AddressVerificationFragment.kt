@@ -12,7 +12,6 @@ import com.sesameware.smartyard_oem.databinding.FragmentAddressVerificationBindi
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
 import com.sesameware.smartyard_oem.ui.main.address.addressVerification.courier.CourierFragment
 import com.sesameware.smartyard_oem.ui.main.address.addressVerification.office.OfficeFragment
-import com.sesameware.smartyard_oem.ui.main.address.noNetwork.NoNetworkFragmentArgs
 
 class AddressVerificationFragment : Fragment() {
     private var _binding: FragmentAddressVerificationBinding? = null
@@ -28,7 +27,7 @@ class AddressVerificationFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         arguments?.let {
-            address = NoNetworkFragmentArgs.fromBundle(it).address
+            address = AddressVerificationFragmentArgs.fromBundle(it).address
         }
         binding.imageView7.setOnClickListener {
             this.findNavController().popBackStack()
@@ -51,7 +50,9 @@ class AddressVerificationFragment : Fragment() {
                     childFragmentManager.fragmentFactory.instantiate(
                         requireContext().classLoader,
                         OfficeFragment::class.java.name
-                    ),
+                    ).apply {
+                        arguments = Bundle().apply { putString(OfficeFragment.ADDRESS_FIELD, address) }
+                    },
                     resources.getString(R.string.address_verification_tab_title_2)
                 )
             }

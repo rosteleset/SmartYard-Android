@@ -2,19 +2,29 @@ package com.sesameware.smartyard_oem.ui.main.address.cctv_video
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.signature.ObjectKey
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
+import com.sesameware.domain.interactors.CCTVInteractor
+import com.sesameware.smartyard_oem.ui.common.player.streamConfig
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
-import com.sesameware.smartyard_oem.R
+import com.sesameware.smartyard_oem.BuildConfig
 import com.sesameware.smartyard_oem.databinding.FragmentEntranceCameraBinding
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
-import com.sesameware.smartyard_oem.ui.common.player.CCTVStreamPlayerManager
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerManager
 import com.sesameware.smartyard_oem.ui.main.MainActivity
 import com.sesameware.smartyard_oem.ui.main.address.AddressViewModel
 import org.koin.android.ext.android.inject
@@ -27,7 +37,8 @@ class EntranceCameraFragment : Fragment() {
 
     private val args: EntranceCameraFragmentArgs by navArgs()
     private val viewModel by sharedViewModel<AddressViewModel>()
-    private val playerManager: CCTVStreamPlayerManager by inject()
+    private val playerManager: CCTVPlayerManager by inject()
+    private val cctvInteractor: CCTVInteractor by inject()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -45,14 +56,29 @@ class EntranceCameraFragment : Fragment() {
         activity?.volumeControlStream = AudioManager.STREAM_MUSIC
         bindViews()
 
-        playerManager.attach(
+        val camera = args.cameraConfig.camera ?: return
+        val preview = CCTVPreview(camera)
+        Glide.with(this).asBitmap().load(preview)
+            .signature(ObjectKey(preview.cacheKey))
+            .fitCenter().dontAnimate().diskCacheStrategy(DiskCacheStrategy.ALL)
+            .into(binding.cameraPreview)
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val config = cctvInteractor.streamConfig(camera)
+            playerManager.attach(
             lifecycleOwner = viewLifecycleOwner,
             playerView = binding.cctvPlayerView,
-            config = args.cameraConfig,
+            config = config,
             muteButton = binding.muteWrapper,
             playerLogButton = binding.ivPlayerLog,
-            fragmentManager = childFragmentManager
+            progressBar = binding.mProgress,
+            noStream = binding.ivNoStream,
+            zoomLayout = binding.zlOnline,
+            fragmentManager = childFragmentManager,
+            playerLogContainerId = binding.entrancePlayerLogContainer.id
         )
+            binding.ivPlayerLog.isVisible = BuildConfig.DEBUG
+        }
     }
 
     private fun bindViews() {
@@ -88,7 +114,15 @@ class EntranceCameraFragment : Fragment() {
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        _binding?.zlOnline?.resetZoom()
+    }
+
     override fun onDestroyView() {
+        playerManager.detach()
+        Glide.with(this).clear(binding.cameraPreview)
+        binding.cameraPreview.setImageDrawable(null)
         exitFullscreen()
         _binding = null
         super.onDestroyView()

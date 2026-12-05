@@ -89,7 +89,6 @@ dependencies {
 
     //Rustore
     rustoreImplementation "ru.ok.tracer:tracer-crash-report:$rustoreTracer"
-    rustoreImplementation "ru.ok.tracer:tracer-crash-report-native:$rustoreTracer"
 
     // OkHttp & Retrofit
     implementation "com.squareup.retrofit2:retrofit:$retrofit"
@@ -121,7 +120,7 @@ dependencies {
     implementation "io.insert-koin:koin-android:$koin"
 
     // WebRTC
-    implementation("io.getstream:stream-webrtc-android:$webrtc")
+    implementation 'io.github.webrtc-sdk:android:150.7871.04'
 
     // Log
     implementation "com.jakewharton.timber:timber:$timber"

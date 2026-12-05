@@ -41,12 +41,14 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import timber.log.Timber
+
+import android.content.Context
+import com.sesameware.domain.model.response.CCTVData
+import com.sesameware.smartyard_oem.ui.main.address.cctv_video.CCTVPreviewPrewarmer
 
 class AddressViewModel(
     private val addressInteractor: AddressInteractor,
@@ -56,8 +58,10 @@ class AddressViewModel(
     override val mDatabaseInteractor: DatabaseInteractor,
     private val extInteractor: ExtInteractor,
     private val webRtcInteractor: WebRtcStreamingInteractor,
-    private val networkMonitor: NetworkMonitor
+    private val networkMonitor: NetworkMonitor,
+    applicationContext: Context
 ) : GenericViewModel() {
+    private val previewPrewarmer = CCTVPreviewPrewarmer(applicationContext, viewModelScope)
 
     val entranceView: EntrancesView
         get() = DataModule.providerConfig.entrancesView
@@ -134,10 +138,12 @@ class AddressViewModel(
             populateHouseIdFlats(forceRefresh)
             val job1 = launch(Dispatchers.IO) {
                 val houses = getHouses(forceRefresh)
+                Timber.d("debug_dmm houses = $houses")
                 houseUiState.postValue(houses)
             }
             val job2 = launch(Dispatchers.IO) {
                 val issues = getIssues(forceRefresh)
+                Timber.d("debug_dmm issues = $issues")
                 issueUiState.postValue(issues)
             }
             val job3 = launch(Dispatchers.IO) {
@@ -216,9 +222,19 @@ class AddressViewModel(
             houseIdPositions = state.toHouseIdPositions()
             entranceIndices = state.toEntranceIndices()
         }
+
         val camMapList = addressInteractor.camMap()?.data
+        previewPrewarmer.prewarm(extractCameras(camMapList))
+        val addresses = response.data
+        val hasEntranceIdInAddresses = addresses.any { address ->
+            address.doors.any { it.entranceId != -1 }
+        }
+        val hasEntranceIdInCamMap = camMapList.orEmpty().any { it.entranceId != null }
+        val useEntranceIdMapping = hasEntranceIdInAddresses && hasEntranceIdInCamMap
+
         val cameraByEntranceId = getEntranceCamerasByEntranceId(camMapList) ?: emptyMap()
         val cameraByDomophoneId = getEntranceCamerasByDomophoneId(camMapList) ?: emptyMap()
+
         val addressItems = mutableListOf<AddressItem>()
         val houseList = response.data.map { addressDto ->
             val entranceList = addressDto.doors.map { entranceDto ->
@@ -232,7 +248,11 @@ class AddressViewModel(
                 )
                 addressItems.add(dbItem)
 
-                val entranceId = entranceDto.entrance.toIntOrNull()
+                val cameras = if (useEntranceIdMapping) {
+                    cameraByEntranceId[entranceDto.entranceId].orEmpty()
+                } else {
+                    cameraByDomophoneId[entranceDto.domophoneId].orEmpty()
+                }
 
                 EntranceState(
                     iconRes = when (entranceDto.icon) {
@@ -247,8 +267,8 @@ class AddressViewModel(
                         domophoneId = entranceDto.domophoneId,
                         doorId = entranceDto.doorId
                     ),
-                    entranceId = entranceId,
-                    cameras = cameraByEntranceId[entranceId] ?: cameraByDomophoneId[entranceDto.domophoneId] ?: emptyList()
+                    entranceId = entranceDto.entranceId,
+                    cameras = cameras
                 )
             }
             val houseHasEntrances = entranceList.isNotEmpty()
@@ -339,7 +359,7 @@ class AddressViewModel(
         return camMapList.groupBy(
             { it.domophoneId },
             { it.toStreamSourceConfigs() }
-            ).mapValues { (_, lists) -> lists.flatten() }
+        ).mapValues { (_, lists) -> lists.flatten() }
             .toMap()
     }
 
@@ -353,6 +373,26 @@ class AddressViewModel(
             )
             .mapValues { (_, lists) -> lists.flatten() }
             .toMap()
+    }
+
+    private fun extractCameras(camMapList: List<CamMap>?): List<CCTVData> {
+        if (camMapList == null) return emptyList()
+        val list = mutableListOf<CCTVData>()
+        for (item in camMapList) {
+            list.add(CCTVData(
+                id = item.domophoneId, name = "", latitude = null, longitude = null,
+                token = item.token, url = item.url, _serverType = item.serverType.value,
+                _hasSound = item.hasSound, previewCacheTimestamp = item.timestamp
+            ))
+            item.altCameras.orEmpty().forEach { alt ->
+                list.add(CCTVData(
+                    id = alt.cameraId, name = "", latitude = null, longitude = null,
+                    token = alt.token, url = alt.url, _serverType = alt.serverType.value,
+                    _hasSound = alt.hasSound, previewCacheTimestamp = item.timestamp
+                ))
+            }
+        }
+        return list
     }
 
     private suspend fun getIssues(forceRefresh: Boolean): List<IssueModel> {

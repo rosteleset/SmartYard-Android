@@ -20,6 +20,7 @@ import com.sesameware.domain.model.response.AuthMethod
 import com.sesameware.smartyard_oem.EventObserver
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentSmsRegBinding
+import com.sesameware.smartyard_oem.checkAndRegisterPushToken
 import com.sesameware.smartyard_oem.eventHandler
 import com.sesameware.smartyard_oem.getColorCompat
 import com.sesameware.smartyard_oem.hideKeyboardOnImeAction
@@ -37,7 +38,6 @@ class SmsRegFragment : Fragment() {
     private val delegate: SmsRegDelegate? by injectOrNull(SmsRegDelegate::class.java)
 
     private var phoneNumber: String = ""
-    private var authMethod = AuthMethod.SMS_CODE
 
     private val mViewModel by viewModel<SmsRegViewModel>()
 
@@ -88,23 +88,9 @@ class SmsRegFragment : Fragment() {
 
         requireNotNull(arguments).run {
             phoneNumber = requireNotNull(getString(KEY_PHONE_NUMBER))
-            authMethod = AuthMethod.getType(getString(KEY_AUTH_METHOD) ?: "")
+            mViewModel.initialize(AuthMethod.getType(getString(KEY_AUTH_METHOD) ?: ""))
         }
 
-        binding.tvTel.text = String.format(
-            getString(
-                when (authMethod) {
-                    AuthMethod.FLASH_CALL -> R.string.reg_flash_call_code_tel
-                    else -> R.string.reg_sms_code_tel
-                }
-            ), phoneNumber)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            binding.pin.setAutofillHints(when (authMethod) {
-                AuthMethod.FLASH_CALL -> ""
-                else -> "AUTOFILL_HINT_SMS_OTP"
-            })
-        }
 
         binding.tvCorrectNumberTel.setOnClickListener {
             this.findNavController().navigate(R.id.action_smsRegFragment_to_numberRegFragment)
@@ -125,13 +111,16 @@ class SmsRegFragment : Fragment() {
         }
         binding.pin.setOnPinEnteredListener {
             val androidId = Secure.getString(requireContext().contentResolver, Secure.ANDROID_ID)
-            mViewModel.confirmCode(androidId, phoneNumber, it.toString(), this)
+            mViewModel.confirmCode(androidId, phoneNumber, it.toString())
         }
 
         binding.btnResendCode.setOnClickListener {
             toggleError(false)
             val androidId = Secure.getString(requireContext().contentResolver, Secure.ANDROID_ID)
-            mViewModel.resendCode(phoneNumber, androidId)
+            mViewModel.resendCode(
+                phoneNumber, androidId,
+                delegate?.resendMethod(requireNotNull(mViewModel.state.value))
+            )
         }
 
         mViewModel.time.observe(
@@ -140,22 +129,44 @@ class SmsRegFragment : Fragment() {
             binding.tvTimer.text = getString(R.string.reg_sms_send_code_repeat, time)
         }
 
-        mViewModel.resendTimerUp.observe(
-            viewLifecycleOwner
-        ) {
-            binding.tvTimer.isVisible = false
-            binding.btnResendCode.isVisible = true
+        var renderedRevision = 0
+        mViewModel.state.observe(viewLifecycleOwner) { state ->
+            binding.tvTimer.isVisible = state.timerRunning
+            binding.btnResendCode.isVisible = !state.timerRunning
+            binding.btnResendCode.isEnabled = state.canRequestCode
+            binding.pin.isEnabled = !state.busy
+            binding.tvTel.text = getString(
+                if (state.authMethod == AuthMethod.FLASH_CALL) R.string.reg_flash_call_code_tel
+                else R.string.reg_sms_code_tel,
+                phoneNumber
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (state.authMethod == AuthMethod.FLASH_CALL) binding.pin.setAutofillHints(null)
+                else binding.pin.setAutofillHints("smsOTPCode")
+            }
+            if (renderedRevision != state.codeRevision) {
+                renderedRevision = state.codeRevision
+                binding.pin.text?.clear()
+                toggleError(false)
+                togglePinLineColor(false)
+            }
         }
+        mViewModel.authenticated.observe(viewLifecycleOwner, EventObserver {
+            findNavController().navigate(SmsRegFragmentDirections.actionSmsRegFragmentToAppealFragment())
+            mViewModel.checkAndRegisterPushToken(requireContext().applicationContext)
+        })
 
-        mViewModel.resendTimerStarted.observe(
-            viewLifecycleOwner
-        ) {
-            binding.tvTimer.isVisible = true
-            binding.btnResendCode.isVisible = false
-        }
-
-        delegate?.extendConfig(binding)
+        delegate?.extendConfig(binding, SmsRegScreen(viewLifecycleOwner, mViewModel.state) { method, authMethod ->
+            toggleError(false)
+            val androidId = Secure.getString(requireContext().contentResolver, Secure.ANDROID_ID)
+            mViewModel.resendCode(phoneNumber, androidId, method, authMethod)
+        })
         binding.pin.hideKeyboardOnImeAction()
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     private fun togglePinLineColor(error: Boolean) {

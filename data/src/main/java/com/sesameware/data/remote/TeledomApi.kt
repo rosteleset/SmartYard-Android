@@ -12,6 +12,7 @@ import com.sesameware.domain.model.request.AppVersionRequest
 import com.sesameware.domain.model.request.AttachFaceToGroupRequest
 import com.sesameware.domain.model.request.CCTVAllRequest
 import com.sesameware.domain.model.request.CCTVRangesRequest
+import com.sesameware.domain.model.request.CCTVParkingRequest
 import com.sesameware.domain.model.request.CCTVRecDownloadRequest
 import com.sesameware.domain.model.request.CCTVRecPrepareRequest
 import com.sesameware.domain.model.request.CCTVYoutubeRequest
@@ -64,9 +65,9 @@ import com.sesameware.domain.model.response.AddMyPhoneResponse
 import com.sesameware.domain.model.response.ApiResult
 import com.sesameware.domain.model.response.AttachFaceToGroupResponse
 import com.sesameware.domain.model.response.AppVersionResponse
-import com.sesameware.domain.model.response.CCTVCityCameraGetResponse
 import com.sesameware.domain.model.response.CCTVGetResponse
 import com.sesameware.domain.model.response.CCTVRangesResponse
+import com.sesameware.domain.model.response.CCTVParkingResponse
 import com.sesameware.domain.model.response.CCTVRecDownloadResponse
 import com.sesameware.domain.model.response.CCTVRecPrepareResponse
 import com.sesameware.domain.model.response.CCTVTreeResponse
@@ -129,6 +130,7 @@ import com.sesameware.domain.model.response.UnreadedResponse
 import com.sesameware.domain.model.response.UpdateGroupResponse
 import com.sesameware.domain.model.response.UntrackEventResponse
 import com.sesameware.domain.model.response.UserNotificationResponse
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -354,7 +356,7 @@ interface TeledomApi {
         @Body request: CCTVRecDownloadRequest): Response<CCTVRecDownloadResponse>
 
     @POST
-    suspend fun getCCTVOverview(@Url url: String): Response<CCTVCityCameraGetResponse>
+    suspend fun getCCTVOverview(@Url url: String): Response<CCTVGetResponse>
 
     @POST
     suspend fun getCCTVYoutube(
@@ -393,6 +395,14 @@ interface TeledomApi {
     suspend fun ranges(
         @Url url: String,
         @Body request: CCTVRangesRequest): Response<CCTVRangesResponse>
+
+    @POST
+    suspend fun getCCTVParking(
+        @Url url: String,
+        @Body request: CCTVParkingRequest): Response<CCTVParkingResponse>
+
+    @GET
+    suspend fun getParkingFrame(@Url url: String): Response<ResponseBody>
 
     @POST
     suspend fun sipHelpMe(@Url url: String): Response<SipHelpMeResponse>

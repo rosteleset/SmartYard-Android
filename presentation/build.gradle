@@ -54,8 +54,8 @@ android {
         applicationId "com.sesameware.smartyard_oem"
         minSdk = rootProject.minSdk
         targetSdk = rootProject.targetSdk
-        versionCode = 123
-        versionName = '1.0.123'
+        versionCode = 129
+        versionName = '1.0.129'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += ["ru", "en", "kk", "uz", "hy"]
         vectorDrawables.useSupportLibrary = true
@@ -70,7 +70,6 @@ android {
         debug {
             signingConfig signingConfigs.debug
             firebaseCrashlytics {
-                nativeSymbolUploadEnabled false
                 mappingFileUploadEnabled false
             }
         }
@@ -79,9 +78,6 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            firebaseCrashlytics {
-                nativeSymbolUploadEnabled true
-            }
         }
     }
 
@@ -193,7 +189,6 @@ dependencies {
     implementation "androidx.transition:transition:$androidxTransition"
     implementation "com.google.android.material:material:$material"
     implementation "androidx.viewpager2:viewpager2:$viewpager"
-    implementation "com.github.romandanylyk:PageIndicatorView:$pageIndicator"
     implementation "androidx.core:core-splashscreen:$splashscreen"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycleRuntimeKtx"
 
@@ -206,12 +201,10 @@ dependencies {
 
     // Huawei
     huaweiImplementation "com.huawei.agconnect:agconnect-crash:$huaweiAgconnect"
-    huaweiImplementation "com.huawei.agconnect:agconnect-crash-native:$huaweiAgconnect"
     huaweiImplementation "com.huawei.hms:push:$huaweiPush"
 
     //Rustore
     rustoreImplementation "ru.ok.tracer:tracer-crash-report:$rustoreTracer"
-    rustoreImplementation "ru.ok.tracer:tracer-crash-report-native:$rustoreTracer"
     rustoreImplementation "ru.rustore.sdk:pushclient:$rustorePush"
 
     // Qr code scanner
@@ -334,6 +327,7 @@ dependencies {
 
     //Chat
     implementation "com.github.bekannax:OnlineChatSdk:$onlineChatSdk"
+    implementation "com.google.android.flexbox:flexbox:$flexbox"
 
     // Compose
     def composeBom = platform("androidx.compose:compose-bom:$composeBom")
@@ -352,7 +346,7 @@ dependencies {
     implementation "androidx.activity:activity-compose:$activityCompose"
 
     // WebRTC
-    implementation("io.getstream:stream-webrtc-android:$webrtc")
+    implementation 'io.github.webrtc-sdk:android:150.7871.04'
 
     // Testing
     testImplementation "junit:junit:$junit"

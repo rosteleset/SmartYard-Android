@@ -120,7 +120,7 @@ class AddressSettingsFragment : Fragment() {
 
         binding.tvAddressName.text = mSetting.address
         flatId = mSetting.flatId
-        clientId = mSetting.clientId
+        clientId = mSetting.clientId ?: ""
         isKey = mSetting.isKey
         flatOwner = mSetting.flatOwner
 

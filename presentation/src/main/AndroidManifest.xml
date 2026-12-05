@@ -77,6 +77,10 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme.Launcher">
 
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+
         <profileable android:shell="true"
             tools:targetApi="29" />
 

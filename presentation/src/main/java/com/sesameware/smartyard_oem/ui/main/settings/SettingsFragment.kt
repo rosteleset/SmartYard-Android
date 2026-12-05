@@ -137,7 +137,7 @@ class SettingsFragment : Fragment() {
     }
 
     private fun onAddressSettingsClick(payload: AddressSettingsPayload) {
-        val action = SettingsFragmentDirections.actionSettingsFragmentToAddressSettingsFragment("")
+        val action = SettingsFragmentDirections.actionSettingsFragmentToAddressSettingsFragment()
         action.address = payload.address
         action.flatId = payload.flatId
         action.isKey = payload.isKey

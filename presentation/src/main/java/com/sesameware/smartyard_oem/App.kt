@@ -1,7 +1,6 @@
 package com.sesameware.smartyard_oem
 
 import android.app.Application
-import android.webkit.WebView
 import com.jakewharton.threetenabp.AndroidThreeTen
 import com.sesameware.data.player.log.PlayerDebugTree
 import com.sesameware.smartyard_oem.di.Modules
@@ -17,6 +16,10 @@ class App : Application() {
         initLogger()
         initKoin()
         AndroidThreeTen.init(this)
+        // Glide 4.12's annotation processor is not a KSP processor. Register explicitly
+        // so all Glide.with(...) callers can load CCTVPreview without generated modules.
+        val glide = com.bumptech.glide.Glide.get(this)
+        SmartyardGlideModule().registerComponents(this, glide, glide.registry)
     }
 
     private fun initKoin() {
@@ -31,10 +34,8 @@ class App : Application() {
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
             Timber.plant(PlayerDebugTree())
-            WebView.setWebContentsDebuggingEnabled(true)
         }
         //Timber.plant(Timber.DebugTree())
-        //WebView.setWebContentsDebuggingEnabled(true)
     }
 
     companion object {

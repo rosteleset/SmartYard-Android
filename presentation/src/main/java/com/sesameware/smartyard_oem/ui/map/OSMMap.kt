@@ -8,6 +8,7 @@ import com.sesameware.domain.utils.listenerEmpty
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.getCenter
 import com.sesameware.smartyard_oem.toGeoPoint
+import com.sesameware.smartyard_oem.ui.createCircleMarkerWithLabel
 import com.sesameware.smartyard_oem.ui.createIconWithText
 import com.sesameware.smartyard_oem.ui.map.MapProvider.Companion.MAX_FOCUS_ZOOM
 import com.sesameware.smartyard_oem.ui.map.MapProvider.Companion.MAX_ZOOM
@@ -181,7 +182,9 @@ class OSMMap(settings: MapSettings) : SimpleMap(settings) {
         val marker = Marker(map)
         marker.setAnchor(ANCHOR_CENTER, ANCHOR_CENTER)
         marker.position = position.toGeoPoint()
-        if (this.type == MarkerType.CityCamera) {
+        if (this.type == MarkerType.ParkingCamera || this.type == MarkerType.OldParkingCamera) {
+            marker.icon = createCircleMarkerWithLabel(context, this.type.drawable, label.orEmpty())
+        } else if (this.type == MarkerType.CityCamera) {
             marker.icon = createIconWithText(context, this.type.drawable, android.R.color.transparent, null)
         } else {
             marker.icon = createIconWithText(context, R.drawable.ic_map_oval, R.drawable.ic_map_camera, index?.plus(1)?.toString())

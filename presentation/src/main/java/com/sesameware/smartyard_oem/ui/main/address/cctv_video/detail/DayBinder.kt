@@ -10,7 +10,6 @@ import com.kizitonwose.calendarview.ui.ViewContainer
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.setTextColorRes
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.AvailableRange
-import com.sesameware.smartyard_oem.ui.main.address.cctv_video.isDateInAvailableRanges
 import org.threeten.bp.LocalDate
 
 class DayViewContainer(view: View) : ViewContainer(view) {
@@ -60,6 +59,12 @@ class CalendarDayBinder(
         } else {
             dateNum.isVisible = false
         }
+    }
+
+    fun isDateInAvailableRanges(date: LocalDate, ranges: List<AvailableRange>): Boolean {
+        return ranges.find {
+            (date.atStartOfDay() < it.endDate) && (it.startDate < date.plusDays(1).atStartOfDay())
+        } != null
     }
 
     fun selectDate(date: LocalDate) {

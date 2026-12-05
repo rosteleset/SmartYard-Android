@@ -45,16 +45,18 @@
             android:name="isKey"
             app:argType="boolean"
             android:defaultValue="false" />
-        <action
-            android:id="@+id/action_addressSettingsFragment_to_settingsFragment"
-            app:destination="@id/settingsFragment" />
         <argument
             android:name="flatOwner"
             app:argType="boolean"
             android:defaultValue="false" />
         <argument
             android:name="clientId"
-            app:argType="string" />
+            app:argType="string"
+            app:nullable="true"
+            android:defaultValue="" />
+        <action
+            android:id="@+id/action_addressSettingsFragment_to_settingsFragment"
+            app:destination="@id/settingsFragment" />
         <action
             android:id="@+id/action_addressSettingsFragment_to_trackedEventsFragment"
             app:destination="@id/trackedEventsFragment" />
@@ -168,6 +170,27 @@
         <action
             android:id="@+id/action_cityCameraFragment_to_requestRecordFragment"
             app:destination="@id/requestRecordFragment" />
+        <action
+            android:id="@+id/action_cityCameraFragment_to_parkingFragment"
+            app:destination="@id/parkingFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/parkingFragment"
+        android:name="com.sesameware.smartyard_oem.ui.main.burger.cityCameras.parking.ParkingFragment"
+        android:label="fragment_parking">
+        <argument
+            android:name="cameraId"
+            app:argType="integer" />
+        <argument
+            android:name="cameraName"
+            app:argType="string" />
+        <!-- NaN means the camera has no coordinates; Safe Args cannot take NaN as a default -->
+        <argument
+            android:name="latitude"
+            app:argType="float" />
+        <argument
+            android:name="longitude"
+            app:argType="float" />
     </fragment>
     <fragment
         android:id="@+id/requestRecordFragment"

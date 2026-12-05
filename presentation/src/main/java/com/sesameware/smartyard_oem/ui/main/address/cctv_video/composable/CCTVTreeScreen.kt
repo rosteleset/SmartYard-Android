@@ -1,5 +1,6 @@
 package com.sesameware.smartyard_oem.ui.main.address.cctv_video.composable
 
+import android.R.attr.fontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,22 +15,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sesameware.domain.model.response.CCTVData
-import com.sesameware.domain.model.response.CCTVDataTree
+import com.sesameware.domain.model.response.CCTVDataNode
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.detailGateAccess.compose.HeroScreen
 import com.sesameware.smartyard_oem.ui.rememberBottomNavInsets
 
 @Composable
 fun CCTVTreeScreen(
-    groupData: CCTVDataTree?,
+    groupData: CCTVDataNode?,
     address: String,
     onBackClick: () -> Unit,
-    onGroupItemClick: (CCTVDataTree) -> Unit,
-    onCameraItemClick: (Int, CCTVDataTree) -> Unit,
+    onGroupItemClick: (CCTVDataNode) -> Unit,
+    onCameraItemClick: (Int, CCTVDataNode) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (groupData == null) return
@@ -48,13 +50,14 @@ fun CCTVTreeScreen(
                 text = groupName,
                 color = colorResource(id = R.color.accent),
                 fontSize = 24.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 8.dp)
             )
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().padding(top = 8.dp),
             contentPadding = PaddingValues(top = 28.dp, bottom = extraBottomPadding)
         ) {
             groupData.childGroups?.let { childGroups ->
@@ -109,6 +112,7 @@ private object PreviewCCTVData {
         longitude = null,
         token = "",
         url = "",
+        _serverType = null,
         _hasSound = true
     )
 
@@ -118,7 +122,7 @@ private object PreviewCCTVData {
         baseCamera.copy(id = 100503, name = "Лифтовая площадка")
     )
 
-    val baseNode = CCTVDataTree(
+    val baseNode = CCTVDataNode(
         groupId = 12340,
         groupName = "",
         _type = "list",
@@ -143,7 +147,7 @@ private object PreviewCCTVData {
 
     val mockTree = baseNode.copy(
         groupId = 1233,
-        groupName = "Основной вид",
+        groupName = "Основной вид. Ооооооооооочень длинный",
         childGroups = mockChildGroups,
         cameras = mockCameras
     )

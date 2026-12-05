@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Card
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.colorResource
@@ -24,12 +23,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sesameware.domain.model.response.CCTVDataTree
+import com.sesameware.domain.model.response.CCTVDataNode
 import com.sesameware.smartyard_oem.R
 
 @Composable
 fun GroupItem(
-    group: CCTVDataTree,
+    group: CCTVDataNode,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -68,7 +67,7 @@ fun GroupItem(
 @Preview(widthDp = 360)
 @Composable
 private fun GroupItemPreview() {
-    val baseNode = CCTVDataTree(
+    val baseNode = CCTVDataNode(
         groupId = 12340,
         groupName = "Very loooooooooooong test name test name test name test name",
         _type = "list",

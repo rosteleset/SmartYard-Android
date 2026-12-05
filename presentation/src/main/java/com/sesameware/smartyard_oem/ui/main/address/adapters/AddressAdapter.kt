@@ -8,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
@@ -27,6 +26,7 @@ import com.sesameware.smartyard_oem.databinding.ItemHouseBinding
 import com.sesameware.smartyard_oem.databinding.ItemIssueBinding
 import com.sesameware.smartyard_oem.databinding.ItemWebExtBinding
 import com.sesameware.smartyard_oem.databinding.ItemYardBinding
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
 import com.sesameware.smartyard_oem.ui.common.player.StreamSourceConfig
 import com.sesameware.smartyard_oem.ui.main.address.models.AddressUiModel
 import com.sesameware.smartyard_oem.ui.main.address.models.EntranceState
@@ -48,6 +48,7 @@ import com.sesameware.smartyard_oem.ui.main.address.models.OnWebExtensionClick
 import com.sesameware.smartyard_oem.ui.main.address.models.interfaces.VideoCameraModelP
 import net.cachapa.expandablelayout.ExpandableLayout
 import org.koin.java.KoinJavaComponent.injectOrNull
+import timber.log.Timber
 
 typealias HouseCallback = (HouseAction) -> Unit
 typealias IssueCallback = (IssueAction) -> Unit
@@ -302,7 +303,10 @@ class HouseViewHolder private constructor(
         callback: HouseCallback
     ) {
         val mappedStates = mapCamerasToStates(states)
+        binding.entranceViewPager.clearOnPageChangeListeners()
         if (mappedStates.isEmpty()) {
+            binding.pageIndicatorView.count = 0
+            binding.entranceViewPager.adapter = null
             binding.sliderContainer.isVisible = false
             return
         }
@@ -337,13 +341,10 @@ class HouseViewHolder private constructor(
         with (binding.entranceViewPager) {
             adapter = StaticPagerAdapter(activeViews)
             pageMargin = sliderSpacingPx
-            setCurrentItem(initialSliderPosition)
+            setCurrentItem(initialSliderPosition, false)
+            binding.pageIndicatorView.setSelected(currentItem)
 
             with (binding.entranceViewPager) {
-                adapter = StaticPagerAdapter(activeViews)
-                pageMargin = sliderSpacingPx
-                setCurrentItem(initialSliderPosition)
-
                 setOnTouchListener { v, event ->
                     when (event.action) {
                         android.view.MotionEvent.ACTION_DOWN -> {
@@ -364,15 +365,19 @@ class HouseViewHolder private constructor(
                 }
             }
 
-            clearOnPageChangeListeners()
             addOnPageChangeListener(
                 object : ViewPager.SimpleOnPageChangeListener() {
                     private var initialPosAlreadyFired = false
+                    private var scrollState = ViewPager.SCROLL_STATE_IDLE
+
+                    override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+                        binding.pageIndicatorView.onPageScrolled(position, positionOffset)
+                    }
 
                     override fun onPageSelected(position: Int) {
-                        super.onPageSelected(position)
-
-                        binding.pageIndicatorView.selection = position
+                        if (scrollState == ViewPager.SCROLL_STATE_IDLE) {
+                            binding.pageIndicatorView.setSelected(position)
+                        }
                     }
 
                     private fun initialFired(position: Int): Boolean {
@@ -385,8 +390,10 @@ class HouseViewHolder private constructor(
 
                     override fun onPageScrollStateChanged(state: Int) {
                         super.onPageScrollStateChanged(state)
+                        scrollState = state
                         if (state == ViewPager.SCROLL_STATE_IDLE) {
                             val position = binding.entranceViewPager.currentItem
+                            binding.pageIndicatorView.setSelected(position)
 
                             if (initialFired(position)) return
 
@@ -405,22 +412,19 @@ class HouseViewHolder private constructor(
         callback: HouseCallback
     ) {
         val cameraConfig = state.cameras.firstOrNull()
-        var previewSuccess = false
 
         with(itemBinding) {
             ivImage.setImageResource(state.iconRes)
             tvName.text = state.name
             tbOpen.isChecked = false
 
-            val color = ContextCompat.getColor(root.context, R.color.on_filled)
-
             Glide.with(ivPreview).clear(ivPreview)
 
-            if (cameraConfig != null) {
+            val preview = cameraConfig?.camera?.let(::CCTVPreview)
+            if (preview != null) {
                 Glide.with(ivPreview)
-                    .load(cameraConfig.previewUrl)
-                    .signature(ObjectKey(cameraConfig.previewCacheKey))
-                    .error(R.drawable.ic_no_photography_24)
+                    .load(preview)
+                    .signature(ObjectKey(preview.cacheKey))
                     .centerCrop()
                     .listener(object : RequestListener<Drawable> {
                         override fun onLoadFailed(
@@ -429,10 +433,11 @@ class HouseViewHolder private constructor(
                             target: Target<Drawable>,
                             isFirstResource: Boolean
                         ): Boolean {
-                            ivPreview.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                            ivPreview.setColorFilter(color)
-                            previewSuccess = false
-                            return false
+                            Timber.w("debug_preview Preview load failed for ${model as? String?}")
+                            ivPreview.clearColorFilter()
+                            ivPreview.scaleType = ImageView.ScaleType.CENTER
+                            ivPreview.setImageResource(R.drawable.ic_no_photography_24)
+                            return true
                         }
 
                         override fun onResourceReady(
@@ -442,17 +447,21 @@ class HouseViewHolder private constructor(
                             dataSource: DataSource,
                             isFirstResource: Boolean
                         ): Boolean {
+                            Timber.i("debug_preview Preview successfully loaded for ${model as? String}")
                             ivPreview.clearColorFilter()
                             ivPreview.scaleType = ImageView.ScaleType.CENTER_CROP
-                            previewSuccess = true
                             return false
                         }
                     })
                     .into(ivPreview)
+            } else {
+                ivPreview.clearColorFilter()
+                ivPreview.scaleType = ImageView.ScaleType.CENTER
+                ivPreview.setImageResource(R.drawable.ic_no_photography_24)
             }
 
             root.setOnClickListener {
-                if (cameraConfig != null && cameraConfig.isValid && previewSuccess) {
+                if (cameraConfig != null && cameraConfig.isValid) {
                     callback(OnEntrancePreviewClick(cameraConfig, state.lock))
                 } else {
                     val caption = root.context.getString(R.string.entrance_camera_is_not_available)
@@ -569,103 +578,6 @@ class HouseViewHolder private constructor(
             val binding = ItemHouseBinding.inflate(
                 LayoutInflater.from(parent.context), parent, false)
             return HouseViewHolder(binding)
-        }
-    }
-}
-
-private class EntranceSliderAdapter(
-    private val entrances: List<EntranceState>,
-    private val callback: HouseCallback
-) : RecyclerView.Adapter<EntranceSliderAdapter.EntranceViewHolder>() {
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): EntranceViewHolder {
-        val binding = ItemEntranceBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
-        return EntranceViewHolder(binding)
-    }
-
-    override fun onBindViewHolder(holder: EntranceViewHolder, position: Int) {
-        holder.bind(entrances[position], callback)
-    }
-
-    override fun getItemCount(): Int = entrances.size
-
-    class EntranceViewHolder(
-        private val binding: ItemEntranceBinding
-    ) : RecyclerView.ViewHolder(binding.root) {
-
-        private var previewSuccess = false
-
-        fun bind(state: EntranceState, callback: HouseCallback) {
-            val cameraConfig: StreamSourceConfig? = state.cameras.firstOrNull()
-
-            with(binding) {
-                ivImage.setImageResource(state.iconRes)
-                tvName.text = state.name
-                tbOpen.isChecked = false
-
-                val color = ContextCompat.getColor(root.context, R.color.on_filled)
-
-                if (cameraConfig != null) {
-                    Glide.with(ivPreview)
-                        .load(cameraConfig.previewUrl)
-                        .signature(ObjectKey(cameraConfig.previewCacheKey))
-                        .error(R.drawable.ic_no_photography_24)
-                        .centerCrop()
-                        .listener(object : RequestListener<Drawable> {
-                            override fun onLoadFailed(
-                                e: GlideException?,
-                                model: Any?,
-                                target: Target<Drawable>,
-                                isFirstResource: Boolean
-                            ): Boolean {
-                                ivPreview.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                                ivPreview.setColorFilter(color)
-                                previewSuccess = false
-                                return false
-                            }
-
-                            override fun onResourceReady(
-                                resource: Drawable,
-                                model: Any,
-                                target: Target<Drawable>,
-                                dataSource: DataSource,
-                                isFirstResource: Boolean
-                            ): Boolean {
-                                ivPreview.clearColorFilter()
-                                ivPreview.scaleType = ImageView.ScaleType.CENTER_CROP
-                                previewSuccess = true
-                                return false
-                            }
-                        })
-                        .into(ivPreview)
-                }
-
-                root.setOnClickListener {
-                    if (cameraConfig != null && cameraConfig.isValid && previewSuccess) {
-                        callback(OnEntrancePreviewClick(cameraConfig, state.lock))
-                    } else {
-                        val caption = root.context
-                            .getString(R.string.entrance_camera_is_not_available)
-                        Toast.makeText(root.context, caption,Toast.LENGTH_SHORT).show()
-                    }
-                }
-
-                tbOpen.setOnClickListener {
-                    callback(OnOpenEntranceClick(state.lock))
-                    tbOpen.isClickable = false
-                    Handler(Looper.getMainLooper()).postDelayed(
-                        {
-                            tbOpen.isChecked = false
-                            tbOpen.isClickable = true
-                        },
-                        3000
-                    )
-                }
-            }
         }
     }
 }

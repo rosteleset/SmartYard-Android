@@ -23,7 +23,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.navigation.NavController
 import com.sesameware.domain.model.PushTransport
-import com.sesameware.domain.model.response.CCTVCityCameraData
 import com.sesameware.domain.model.response.CCTVData
 import com.sesameware.smartyard_oem.ui.map.LatLng
 import org.linphone.core.TransportType
@@ -145,9 +144,6 @@ fun LatLng.toGeoPoint(): GeoPoint {
     return GeoPoint(latitude, longitude)
 }
 fun CCTVData.toLatLng(): LatLng {
-    return LatLng(latitude ?: 0.0, longitude ?: 0.0)
-}
-fun CCTVCityCameraData.toLatLng(): LatLng {
     return LatLng(latitude ?: 0.0, longitude ?: 0.0)
 }
 fun List<LatLng>.getCenter(): LatLng {

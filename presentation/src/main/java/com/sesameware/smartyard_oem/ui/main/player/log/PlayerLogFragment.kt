@@ -69,10 +69,15 @@ class PlayerLogFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             repository.logsFlow.collectLatest { logs ->
-                val isFirstSubmit = adapter?.currentList?.isEmpty() ?: false
-                adapter?.submitList(logs)
-                if (isFirstSubmit) {
-                    _binding?.rwPlayerLog?.smoothScrollToPosition(logs.size - 1)
+                val logAdapter = adapter ?: return@collectLatest
+                val isFirstSubmit = logAdapter.currentList.isEmpty()
+                logAdapter.submitList(logs) {
+                    // ListAdapter applies updates asynchronously; scroll only after commit.
+                    if (adapter !== logAdapter) return@submitList
+                    val lastPosition = logAdapter.itemCount - 1
+                    if (isFirstSubmit && lastPosition >= 0) {
+                        _binding?.rwPlayerLog?.smoothScrollToPosition(lastPosition)
+                    }
                 }
             }
         }

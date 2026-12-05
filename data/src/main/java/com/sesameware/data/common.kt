@@ -5,7 +5,6 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
 import java.io.IOException
-import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 suspend fun Call.executeSuspend(): Response = suspendCancellableCoroutine { continuation ->
@@ -19,7 +18,8 @@ suspend fun Call.executeSuspend(): Response = suspendCancellableCoroutine { cont
             continuation.resumeWithException(e)
         }
         override fun onResponse(call: Call, response: Response) {
-            continuation.resume(response)
+            // Close a response delivered concurrently with cancellation, before use{} can own it.
+            continuation.resume(response) { _, unclaimedResponse, _ -> unclaimedResponse.close() }
         }
     })
 }

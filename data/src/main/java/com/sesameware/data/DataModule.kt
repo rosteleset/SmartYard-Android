@@ -2,6 +2,7 @@ package com.sesameware.data
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.os.SystemClock
 import androidx.room.Room
 import com.chuckerteam.chucker.api.ChuckerInterceptor
 import com.sesameware.data.interceptors.CommonInterceptor
@@ -51,8 +52,10 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.java.KoinJavaComponent.get
+import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.EglBase
+import org.webrtc.Logging
 import org.webrtc.PeerConnectionFactory
 import org.webrtc.VideoDecoderFactory
 import org.webrtc.VideoEncoderFactory
@@ -64,6 +67,76 @@ import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
 object DataModule {
+    // Temporary startup diagnostics. Set false to restore normal DEBUG negotiation/logging.
+    // Both are additionally gated by BuildConfig.DEBUG; release behavior is unchanged.
+    const val DEBUG_WEBRTC_H265_ONLY = false
+    const val DEBUG_WEBRTC_DECODER_NATIVE_LOGGING = true
+
+    // Case-insensitive subsystem allowlist, including filename/class spelling variants.
+    // Native tags vary between builds and individual logging sites may be compiled out.
+    private val webRtcDecoderLogTags = setOf(
+        "androidvideodecoder", "hardwarevideodecoderfactory", "mediacodecvideodecoder",
+        "defaultvideodecoderfactory", "softwarevideodecoderfactory", "videodecoderfactory",
+        "internaldecoderfactory", "builtinvideodecoderfactory",
+        "videostreamdecoder", "videoreceivestream", "videoreceivestream2",
+        "rtpvideostreamreceiver", "rtpvideostreamreceiver2", "videortpdepacketizer",
+        "videortpdepacketizerh265", "h265bitstreamparser", "h265spsparser", "h265ppsparser",
+        "h265vpsparser", "h265common", "videodecodersoftwarefallbackwrapper",
+        "packetbuffer", "h26xpacketbuffer", "h265packetbuffer", "h265vpsspsppstracker",
+        "rtpframeobject", "framebuffer", "framebuffer2", "framebuffer3", "framebufferproxy",
+        "framebuffercontroller", "frameassembly", "framereferencefinder", "rtpframereferencefinder",
+        "rtpframeidonlyreffinder", "rtpseqnumonlyreffinder", "rtph265reffinder",
+        "decodedframecallback", "genericdecoder", "videodecoder", "videoreceiver", "videocoding"
+    )
+    private val nativeLogLock = Any()
+    private var nativeLogWindowMs = 0L
+    private var nativeLogCount = 0
+    private var nativeLogSuppressed = 0L
+    private val nativeLogTagCounts = mutableMapOf<String, Int>()
+    private val nativeTagCharacters = Regex("[^a-z0-9]")
+    // Drop the entire message rather than risk forwarding a multiline SDP/credential/endpoint.
+    private val sensitiveNativeMessage = Regex(
+        "(?i)(?:https?://|wss?://|stuns?:|turns?:|ice[-_ ]?(?:ufrag|pwd)|password|credential|" +
+                "authorization|bearer|token|fingerprint|candidate:|(?:^|[\\r\\n])[amcvos]=|" +
+                "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b|(?:[a-f0-9]{0,4}:){2,}[a-f0-9:.]*)"
+    )
+
+    private fun logWebRtcReceiveMessage(message: String, severity: Logging.Severity, tag: String) {
+        val subsystem = tag.substringAfterLast('/').substringAfterLast('\\')
+            .lowercase(java.util.Locale.ROOT).removeSuffix(".cc").removeSuffix(".cpp")
+            .replace(nativeTagCharacters, "")
+        if (subsystem !in webRtcDecoderLogTags) return
+        // No dynamic map keys from messages; memory use is bounded by the subsystem allowlist.
+        val suppressed = synchronized(nativeLogLock) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - nativeLogWindowMs >= 1_000L) {
+                nativeLogWindowMs = now
+                nativeLogCount = 0
+                nativeLogTagCounts.clear()
+            }
+            val important = severity == Logging.Severity.LS_WARNING || severity == Logging.Severity.LS_ERROR
+            val bucket = "$subsystem/$important"
+            val tagCount = nativeLogTagCounts[bucket] ?: 0
+            // Reserve capacity for warnings/errors even when verbose packet logs are busy.
+            if (nativeLogCount >= (if (important) 40 else 30) || tagCount >= 6) {
+                nativeLogSuppressed++
+                return
+            }
+            nativeLogCount++
+            nativeLogTagCounts[bucket] = tagCount + 1
+            nativeLogSuppressed.also { nativeLogSuppressed = 0 }
+        }
+        val safeMessage = if (sensitiveNativeMessage.containsMatchIn(message)) {
+            "<message omitted: sensitive/endpoint/SDP pattern>"
+        } else message.take(600).replace('\r', ' ').replace('\n', ' ')
+        val text = "[$severity][$subsystem] suppressedSinceLast=$suppressed $safeMessage"
+        when (severity) {
+            Logging.Severity.LS_ERROR -> Timber.tag("WRTC-NATIVE").e(text)
+            Logging.Severity.LS_WARNING -> Timber.tag("WRTC-NATIVE").w(text)
+            else -> Timber.tag("WRTC-NATIVE").d(text)
+        }
+    }
+
     var BASE_URL = BuildConfig.PROVIDER_URL
     var providerConfig: ProviderConfig
         set(value) {
@@ -140,7 +213,7 @@ object DataModule {
 
         single<VideoDecoderFactory> {
             val eglBase: EglBase = get()
-            SafeVideoDecoderFactory(eglBase.eglBaseContext)
+            UniversalVideoDecoderFactory(eglBase.eglBaseContext)
         }
 
         single<VideoEncoderFactory> {
@@ -162,10 +235,24 @@ object DataModule {
 
         single<PeerConnectionFactory> {
             val context = androidContext()
+            Timber.tag("WRTC-CONFIG").i(
+                "factoryInit debug=%s h265OnlyFlag=%s nativeLoggingFlag=%s nativeEffective=%s threshold=LS_VERBOSE allowlisted=true rateLimit=40/s,6/tag/priority/s (compiled-in logs only)",
+                BuildConfig.DEBUG, DEBUG_WEBRTC_H265_ONLY, DEBUG_WEBRTC_DECODER_NATIVE_LOGGING,
+                BuildConfig.DEBUG && DEBUG_WEBRTC_DECODER_NATIVE_LOGGING
+            )
 
             val options = PeerConnectionFactory.InitializationOptions.builder(context)
                 .setEnableInternalTracer(true)
                 .setFieldTrials("WebRTC-H264HighProfile/Enabled/")
+                .apply {
+                    if (BuildConfig.DEBUG && DEBUG_WEBRTC_DECODER_NATIVE_LOGGING) {
+                        // Supported Java + native sink. Do not also enable unfiltered debug output.
+                        setInjectableLogger(
+                            { message, severity, tag -> logWebRtcReceiveMessage(message, severity, tag) },
+                            Logging.Severity.LS_VERBOSE
+                        )
+                    }
+                }
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(options)
 

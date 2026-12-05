@@ -18,6 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
@@ -33,8 +34,6 @@ import com.sesameware.smartyard_oem.databinding.FragmentEventLogDetailBinding
 import com.sesameware.smartyard_oem.ui.main.MainActivity
 import com.sesameware.smartyard_oem.ui.common.player.BaseCCTVPlayer
 import com.sesameware.smartyard_oem.ui.common.player.DefaultCCTVPlayer
-import com.sesameware.smartyard_oem.ui.common.player.ForpostPlayer
-import com.sesameware.smartyard_oem.ui.common.player.MacroscopPlayer
 import com.sesameware.smartyard_oem.ui.main.address.event_log.adapters.EventLogDetailAdapter
 import com.sesameware.smartyard_oem.ui.main.address.event_log.adapters.EventLogDetailItemAction
 import com.sesameware.smartyard_oem.ui.main.address.event_log.adapters.EventLogDetailVH
@@ -42,6 +41,7 @@ import com.sesameware.smartyard_oem.ui.main.settings.faceSettings.dialogAddPhoto
 import com.sesameware.smartyard_oem.ui.main.settings.faceSettings.dialogRemovePhoto.DialogRemovePhotoFragment
 import com.sesameware.smartyard_oem.ui.toast
 import com.sesameware.smartyard_oem.ui.webview_dialog.WebViewDialogFragment
+import kotlinx.coroutines.launch
 import org.koin.androidx.viewmodel.ext.android.sharedViewModel
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
@@ -82,12 +82,9 @@ class EventLogDetailFragment : Fragment() {
     }
 
     private fun initPlayer(serverType: MediaServerType) {
-        mPlayer?.let { player ->
-            if ((serverType == MediaServerType.MACROSCOP) xor (player is MacroscopPlayer)
-                || (serverType == MediaServerType.FORPOST) xor (player is ForpostPlayer)) {
-                releasePlayer()
-            }
-        }
+        mPlayer?.releasePlayer()
+        mPlayer = null
+
         if (mPlayer == null) {
             val callbacks = object : BaseCCTVPlayer.Callbacks {
                 override fun onPlayerStateReady(player: DefaultCCTVPlayer) {
@@ -126,11 +123,7 @@ class EventLogDetailFragment : Fragment() {
                 }
             }
 
-            mPlayer = when (serverType) {
-                MediaServerType.MACROSCOP -> MacroscopPlayer(requireContext(), callbacks)
-                MediaServerType.FORPOST -> ForpostPlayer(requireContext(), callbacks)
-                else -> DefaultCCTVPlayer(requireContext(), callbacks)
-            }
+            mPlayer = DefaultCCTVPlayer(requireContext(), callbacks)
             mPlayer?.let { currentViewHolder?.setPlayer(it) }
         }
     }
@@ -149,20 +142,22 @@ class EventLogDetailFragment : Fragment() {
 
     private fun setMedia(fromDate: LocalDateTime, data: DoorphoneData) {
         initPlayer(data.serverType)
-        videoUrl = data.getHlsAt(
-            fromDate,
-            EventLogViewModel.EVENT_VIDEO_DURATION_SECONDS,
-            DataModule.serverTz
-        )
-        Timber.d("__Q__    serverType = ${data.serverType}    playVideo media $videoUrl    mPlayer = $mPlayer")
-        mPlayer?.prepareMedia(
-            videoUrl,
-            ZonedDateTime.of(fromDate, ZoneId.of(DataModule.serverTz)).toEpochSecond(),
-            EventLogViewModel.EVENT_VIDEO_DURATION_SECONDS,
-            EventLogViewModel.EVENT_VIDEO_BACK_SECONDS * 1000L,
-            true,
-            data.hasSound
-        )
+        lifecycleScope.launch {
+            videoUrl = mViewModel.getEventHlsUrl(
+                data,
+                fromDate,
+                EventLogViewModel.EVENT_VIDEO_DURATION_SECONDS
+            )
+            Timber.d("__Q__    serverType = ${data.serverType}    playVideo media $videoUrl    mPlayer = $mPlayer")
+            mPlayer?.prepareMedia(
+                videoUrl,
+                ZonedDateTime.of(fromDate, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli() / 1000,
+                EventLogViewModel.EVENT_VIDEO_DURATION_SECONDS,
+                EventLogViewModel.EVENT_VIDEO_BACK_SECONDS * 1000L,
+                true,
+                data.hasSound
+            )
+        }
     }
 
     private fun playVideo(position: Int) {

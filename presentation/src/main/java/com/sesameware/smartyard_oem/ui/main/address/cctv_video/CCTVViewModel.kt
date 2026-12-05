@@ -1,9 +1,6 @@
 package com.sesameware.smartyard_oem.ui.main.address.cctv_video
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
-import android.os.Parcelable
+import android.content.Context
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
@@ -12,129 +9,83 @@ import com.sesameware.data.DataModule
 import com.sesameware.data.prefs.PreferenceStorage
 import com.sesameware.domain.interactors.CCTVInteractor
 import com.sesameware.domain.model.response.CCTVData
-import com.sesameware.domain.model.response.CCTVDataTree
+import com.sesameware.domain.model.response.CCTVDataNode
 import com.sesameware.domain.model.response.CCTVRepresentationType
 import com.sesameware.domain.model.response.CCTVViewTypeType
-import com.sesameware.domain.model.response.RangeObject
 import com.sesameware.domain.utils.listenerEmpty
-import com.sesameware.smartyard_oem.Event
 import com.sesameware.smartyard_oem.GenericViewModel
-import com.sesameware.smartyard_oem.ui.main.address.models.interfaces.VideoCameraModelP
-import kotlinx.coroutines.Dispatchers
+import com.sesameware.smartyard_oem.ui.common.player.StreamSourceConfig
+import com.sesameware.smartyard_oem.ui.common.player.streamConfig
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.parcelize.Parcelize
-import okhttp3.FormBody
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import org.threeten.bp.Instant
-import org.threeten.bp.LocalDate
-import org.threeten.bp.LocalDateTime
-import org.threeten.bp.ZoneId
+import com.sesameware.smartyard_oem.ui.main.address.models.interfaces.VideoCameraModelP
 import timber.log.Timber
-import java.util.Date
-import java.util.Locale
-
-@Parcelize
-data class AvailableRange(
-    val duration: Int,  //Длительность интервала в секундах
-    val from: Int,  //Timestamp начала интервала в секундах
-    val startDate: LocalDateTime,
-    val endDate: LocalDateTime
-) : Parcelable
-
-fun isDateInAvailableRanges(date: LocalDate, ranges: List<AvailableRange>): Boolean {
-    return ranges.find {
-        (date.atStartOfDay() < it.endDate) && (it.startDate < date.plusDays(1).atStartOfDay())
-    } != null
-}
 
 class CCTVViewModel(
     private val state: SavedStateHandle,
     override val mPreferenceStorage: PreferenceStorage,
-    private val cctvInteractor: CCTVInteractor
+    private val cctvInteractor: CCTVInteractor,
+    applicationContext: Context
 ) : GenericViewModel() {
+    private val previewPrewarmer = CCTVPreviewPrewarmer(applicationContext, viewModelScope)
     val cctvModel = state.getLiveData<VideoCameraModelP?>(cctvModel_Key, null)
     val cameraList = state.getLiveData<List<CCTVData>?>(cameraList_Key, null)
-    val cameraGroups = state.getLiveData<CCTVDataTree?>(cameraGroups_Key, null)
+    val cameraGroups = state.getLiveData<CCTVDataNode?>(cameraGroups_Key, null)
     val chosenIndex = state.getLiveData<Int?>(chosenIndex_Key, null)
     val chosenGroup = state.getLiveData<Int?>(chosenGroup_Key, null)
     var chosenGroupName: String? = null
     val chosenCamera = state.getLiveData<CCTVData?>(chosenCamera_Key, null)
-    var initialThumb: Bitmap? = null
     private val _isFullScreen = MutableLiveData<Boolean>(false)
     val isFullscreen: LiveData<Boolean> get() = _isFullScreen
-    var closedRangeCalendar = MutableLiveData<Event<ClosedRange<LocalDate>>>()
-
-    var endDate: LocalDate = LocalDate.now(ZoneId.of(DataModule.serverTz))
-    var startDate: LocalDate = endDate.minusDays(minusDate)
-
-    //доступные интервалы архива для выбранной камеры
-    var availableRanges = mutableListOf<AvailableRange>()
-
-    var currentTabId = ONLINE_TAB_POSITION
+    val hasArchive = MutableLiveData<Boolean>(false)
+    private val _streamConfig = MutableLiveData<StreamSourceConfig?>(null)
+    val streamConfig: LiveData<StreamSourceConfig?> get() = _streamConfig
+    private val _streamLoading = MutableLiveData(false)
+    val streamLoading: LiveData<Boolean> get() = _streamLoading
+    private val _streamError = MutableLiveData<Exception?>(null)
+    val streamError: LiveData<Exception?> get() = _streamError
+    private var streamJob: Job? = null
+    private var archiveJob: Job? = null
 
     fun setFullscreen(flag: Boolean) {
         _isFullScreen.value = flag
     }
 
-    private fun getDateTime(s: Long): String? {
-        return try {
-            val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val date = Date(s * 1000)
-            sdf.format(date)
-        } catch (e: Exception) {
-            e.toString()
+    // A ready source may be a one-use Forpost URL. Never save or preload it.
+    fun loadCamera(camera: CCTVData) {
+        clearCameraScreen()
+        _streamLoading.value = true
+        streamJob = viewModelScope.launch {
+            try {
+                val config = cctvInteractor.streamConfig(camera)
+                coroutineContext.ensureActive()
+                _streamConfig.value = config
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                coroutineContext.ensureActive()
+                _streamError.value = e
+            } finally {
+                if (coroutineContext[Job]?.isActive == true) _streamLoading.value = false
+            }
         }
     }
 
-    private fun loadPeriod() {
-        viewModelScope.withProgress({ false }, null) {
-            chosenCamera.value?.let {
-                availableRanges.clear()
-                val loadPeriods = try {
-                    cctvInteractor.ranges(it.id)?.first()?.ranges ?: emptyList()
-                } catch (e: Throwable) {
-                    emptyList()
-                }
-
-                //для теста
-                /*val loadPeriods = mutableListOf<RangeObject.Range>()
-                loadPeriods.add(RangeObject.Range(10, 1610521200))
-                loadPeriods.add(RangeObject.Range(600, 1610522400))
-                loadPeriods.add(RangeObject.Range(4200, 1610524500))
-                loadPeriods.add(RangeObject.Range(2700, 1610538300))*/
-
-                //заполняем периоды архива, которые есть на сервере
-                loadPeriods.forEach {period ->
-                    //для теста
-                    /*if (availableRanges.size == 0) {
-                        period.from = 1602475470
-                    }
-                    period.from -= 3196800*/
-
-                    availableRanges.add(AvailableRange(period.duration, period.from,
-                        Instant.ofEpochSecond(period.from.toLong()).atZone(ZoneId.of(DataModule.serverTz)).toLocalDateTime(),
-                        Instant.ofEpochSecond(period.from.toLong() + period.duration.toLong()).atZone(ZoneId.of(DataModule.serverTz)).toLocalDateTime()
-                    ))
-                }
-
-                val maxFrom = loadPeriods.maxByOrNull { (it.from + it.duration) } ?: RangeObject.Range(0, 0)
-                val minFrom = loadPeriods.minByOrNull { it.from }?.from ?: 0
-                val maxDate = getDateTime((maxFrom.from + maxFrom.duration).toLong())
-                val minDate = getDateTime(minFrom.toLong())
-                val sdf = org.threeten.bp.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")
-                val localDateMax = LocalDate.parse(maxDate, sdf)
-                val localDataMin = LocalDate.parse(minDate, sdf)
-                closedRangeCalendar.value = Event(localDataMin.rangeTo(localDateMax))
-            }
-        }
+    fun clearCameraScreen() {
+        streamJob?.cancel()
+        streamJob = null
+        _streamConfig.value = null
+        _streamLoading.value = false
+        _streamError.value = null
     }
 
     fun getCameras(model: VideoCameraModelP, onComplete: listenerEmpty) {
         viewModelScope.withProgress {
             cctvInteractor.getCCTV(model.houseId)?.let {
+                previewPrewarmer.prewarm(it)
 
                 //для теста имитация просроченного токена
                 /*it.forEach { item ->
@@ -153,6 +104,7 @@ class CCTVViewModel(
     fun getCamerasTree(model: VideoCameraModelP, onComplete: listenerEmpty = {}) {
         viewModelScope.withProgress {
             cctvInteractor.getCCTVTree(model.houseId)?.let {
+                previewPrewarmer.prewarm(it)
                 state[cctvModel_Key] = model
                 state[cameraGroups_Key] = it
                 onComplete()
@@ -160,7 +112,7 @@ class CCTVViewModel(
         }
     }
 
-    private fun findGroupById(data: CCTVDataTree?, groupId: Int): CCTVDataTree? {
+    private fun findGroupById(data: CCTVDataNode?, groupId: Int): CCTVDataNode? {
         data?.let {group ->
             if (group.groupId == groupId) {
                 return group
@@ -177,7 +129,12 @@ class CCTVViewModel(
         return null
     }
 
+    fun prewarmPreviews(cameras: List<CCTVData>) {
+        previewPrewarmer.prewarm(cameras)
+    }
+
     fun getCameraList(cameras: List<CCTVData>, groupType: CCTVRepresentationType = CCTVRepresentationType.MAP, onComplete: listenerEmpty = {}) {
+        previewPrewarmer.prewarm(cameras)
         state[cameraList_Key] = cameras.filter { camera ->
             when (groupType) {
                 CCTVRepresentationType.MAP -> camera.latitude != null && camera.longitude != null  // игнорируем камеры с неуказанными координатами
@@ -194,7 +151,7 @@ class CCTVViewModel(
         {
             getCamerasTree(model) {
                 Timber.d("__Q__   call findGroupById    ${chosenGroup.value}")
-                findGroupById(cameraGroups.value, chosenGroup.value ?: CCTVDataTree.DEFAULT_GROUP_ID)?.let { group ->
+                findGroupById(cameraGroups.value, chosenGroup.value ?: CCTVDataNode.DEFAULT_GROUP_ID)?.let { group ->
                     Timber.d("__Q__   found group  ${group.groupName}")
                     getCameraList(group.cameras ?: listOf(), group.type)
                     chosenIndex.value?.let { it1 -> chooseCamera(it1) }
@@ -205,6 +162,7 @@ class CCTVViewModel(
             viewModelScope.withProgress {
                 mPreferenceStorage.xDmApiRefresh = true
                 cctvInteractor.getCCTV(model.houseId)?.let {
+                    previewPrewarmer.prewarm(it)
                     state[cameraList_Key] = it.filter { camera ->
                         camera.latitude != null && camera.longitude != null  // игнорируем камеры с неуказанными координатами
                     }
@@ -218,15 +176,31 @@ class CCTVViewModel(
 
     fun chooseCamera(index: Int) {
         Timber.d("__Q__  call chooseCamera with index = $index")
+        val camera = cameraList.value?.getOrNull(index) ?: return
         state[chosenIndex_Key] = index
-        val list = cameraList.value
-        if (list.isNullOrEmpty()) return
-        if (index >= list.size) return
+        if (chosenCamera.value != camera) state[chosenCamera_Key] = camera
+        checkHasArchive(camera.id)
+    }
 
-        val camera = list[index]
-        state[chosenCamera_Key] = camera
-        downloadMaskImage(camera.preview)
-        loadPeriod()
+    private fun checkHasArchive(cameraId: Int) {
+        archiveJob?.cancel()
+        hasArchive.value = false
+        archiveJob = viewModelScope.launch {
+            try {
+                val available = !cctvInteractor.ranges(cameraId)?.firstOrNull()?.ranges.isNullOrEmpty()
+                coroutineContext.ensureActive()
+                hasArchive.value = available
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: com.sesameware.domain.model.CommonErrorThrowable) {
+                coroutineContext.ensureActive()
+                Timber.tag("PLAYER_DEBUG").w("[ARCHIVE] Availability failed camera=%s status=%s http=%s cause=%s", cameraId, e.data.status, e.data.httpCode, e.data.cause?.javaClass?.simpleName)
+                hasArchive.value = false
+            } catch (e: Exception) {
+                coroutineContext.ensureActive()
+                hasArchive.value = false
+            }
+        }
     }
 
     fun chooseGroup(index: Int, groupName: String? = null) {
@@ -234,21 +208,7 @@ class CCTVViewModel(
         chosenGroupName = groupName
     }
 
-    fun setCurrentTabPosition(position: Int) {
-        when (position) {
-            ONLINE_TAB_POSITION -> currentTabId = ONLINE_TAB_POSITION
-            ARCHIVE_TAB_POSITION -> currentTabId = ARCHIVE_TAB_POSITION
-        }
-    }
-
-    private fun downloadMaskImage(url: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                initialThumb = downloadPreview(url)
-            } catch (_: Throwable) {
-            }
-        }
-    }
+    fun getLivePreviewUrl(camera: CCTVData): CCTVPreview = CCTVPreview(camera)
 
     companion object {
         private const val cctvModel_Key = "cctvModel_Key"
@@ -257,78 +217,5 @@ class CCTVViewModel(
         private const val chosenIndex_Key = "chosenIndex_Key"
         private const val chosenCamera_Key = "chosenCamera_Key"
         private const val chosenGroup_Key = "chosenGroup_Key"
-
-        const val ONLINE_TAB_POSITION = 0
-        const val ARCHIVE_TAB_POSITION = 1
-        private const val minusDate = 6L
-
-        @Throws(Exception::class)
-        fun downloadPreview(url: String): Bitmap? {
-            if (url.contains(".mp4")) {
-                val client = OkHttpClient()
-                val request = Request.Builder()
-                    .head()
-                    .url(url)
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val retriever = MediaMetadataRetriever()
-                        retriever.setDataSource(url, hashMapOf())
-                        val result = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        retriever.release()
-                        return result
-                    } else {
-                        Timber.d("debug_dmm    get MP4 error: ${response.code} ${response.message}")
-                    }
-                }
-
-                return null
-            }
-
-            val client = OkHttpClient()
-            var imageUrl = url
-
-            //forpost
-            if (url.contains("/GetTranslationURL")) {
-                val bodyBuilder = FormBody.Builder()
-                url.toHttpUrlOrNull()?.let { forpostUrl ->
-                    var hasFormat = false
-                    for (i in 0 until forpostUrl.querySize) {
-                        val paramName = forpostUrl.queryParameterName(i)
-                        var paramValue = forpostUrl.queryParameterValue(i) ?: ""
-                        if (paramName.lowercase() == "format") {
-                            hasFormat = true
-                            paramValue = "JPG"
-                        }
-                        bodyBuilder.add(paramName, paramValue)
-                    }
-                    if (!hasFormat) {
-                        bodyBuilder.add("format", "JPG")
-                    }
-
-                    val request = Request.Builder()
-                        .url(forpostUrl.toString().split("?", limit = 1)[0])
-                        .post(bodyBuilder.build())
-                        .build()
-                    client.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val json = JSONObject(response.body!!.string())
-                            imageUrl = json.optString("URL", "")
-                        }
-                    }
-                }
-            }
-
-            val request = Request.Builder()
-                .url(imageUrl)
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    return BitmapFactory.decodeStream(response.body!!.byteStream())
-                }
-            }
-
-            return null
-        }
     }
 }

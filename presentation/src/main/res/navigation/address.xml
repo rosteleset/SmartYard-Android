@@ -129,8 +129,6 @@
             android:id="@+id/action_CCTVDetailFragment_to_CCTVArchivePlayerFragment"
             app:destination="@id/CCTVArchivePlayerFragment" />
     </fragment>
-
-
     <fragment
         android:id="@+id/restoreAccessFragment"
         android:name="com.sesameware.smartyard_oem.ui.main.address.auth.restoreAccess.RestoreAccessFragment"
@@ -229,7 +227,7 @@
         android:label="fragment_cctv_tree" >
         <argument
             android:name="cameraGroup"
-            app:argType="com.sesameware.domain.model.response.CCTVDataTree"
+            app:argType="com.sesameware.domain.model.response.CCTVDataNode"
             app:nullable="true" />
         <action
             android:id="@+id/action_CCTVTreeFragment_self"
@@ -248,11 +246,14 @@
         android:label="fragment_cctv_archive_player"
         tools:layout="@layout/fragment_cctv_archive_player">
         <argument
-            android:name="chosenDate"
+            android:name="selectedCamera"
+            app:argType="com.sesameware.domain.model.response.CCTVData" />
+        <argument
+            android:name="selectedDate"
             app:argType="org.threeten.bp.LocalDate" />
         <argument
-            android:name="startDate"
-            app:argType="org.threeten.bp.LocalDate" />
+            android:name="dayRanges"
+            app:argType="com.sesameware.smartyard_oem.ui.main.address.cctv_video.AvailableRange[]" />
     </fragment>
     <fragment
         android:id="@+id/customWebViewFragmentAddress"

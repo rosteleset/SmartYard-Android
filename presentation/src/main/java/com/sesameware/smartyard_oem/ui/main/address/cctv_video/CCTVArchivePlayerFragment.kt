@@ -1,9 +1,9 @@
 package com.sesameware.smartyard_oem.ui.main.address.cctv_video
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -17,22 +17,23 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.exoplayer2.ExoPlaybackException
-import com.google.android.exoplayer2.Player
+import com.bumptech.glide.Glide
 import com.google.android.exoplayer2.ui.AspectRatioFrameLayout
 import com.google.android.exoplayer2.ui.PlayerView
 import com.sesameware.data.DataModule
-import com.sesameware.domain.model.response.MediaServerType
 import com.sesameware.lib.TimeInterval
-import com.sesameware.lib.timeInMs
 import com.sesameware.smartyard_oem.EventObserver
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.clamp
@@ -40,18 +41,20 @@ import com.sesameware.smartyard_oem.databinding.FragmentCctvArchivePlayerBinding
 import com.sesameware.smartyard_oem.removeTrailingZeros
 import com.sesameware.smartyard_oem.show
 import com.sesameware.smartyard_oem.ui.animationFadeInFadeOut
-import com.sesameware.smartyard_oem.ui.common.player.BaseCCTVPlayer
-import com.sesameware.smartyard_oem.ui.common.player.DefaultCCTVPlayer
-import com.sesameware.smartyard_oem.ui.common.player.ForpostPlayer
-import com.sesameware.smartyard_oem.ui.common.player.MacroscopPlayer
+import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToMargin
 import com.sesameware.smartyard_oem.ui.main.ExitFullscreenListener
 import com.sesameware.smartyard_oem.ui.main.MainActivity
 import com.sesameware.smartyard_oem.ui.main.UserInteractionListener
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.adapters.TimeFragmentButtonsAdapter
+import com.sesameware.smartyard_oem.ui.common.player.BaseCCTVPlayer
+import com.sesameware.smartyard_oem.ui.common.player.DefaultCCTVPlayer
+import com.sesameware.smartyard_oem.ui.removeBottomNavInsetsFromMargin
 import com.sesameware.smartyard_oem.ui.showStandardAlert
-import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.androidx.viewmodel.ext.android.viewModel
-import org.threeten.bp.LocalDate
 import org.threeten.bp.format.DateTimeFormatter
 import timber.log.Timber
 
@@ -60,17 +63,12 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     protected val binding get() = _binding!!
     private var adapter: TimeFragmentButtonsAdapter? = null
 
-    private var mPlayer: BaseCCTVPlayer? = null
-    private var forceVideoTrack = true  //принудительное использование треков с высоким разрешением
-    private lateinit var chosenDate: LocalDate
+    private var mPlayer: DefaultCCTVPlayer? = null
+    private var playbackController: ArchivePlaybackController? = null
 
     private val mDateFormatter = DateTimeFormatter.ofPattern("dd.MM.yy")
-    private val mCCTVViewModel: CCTVViewModel by sharedStateViewModel()
     private val mViewModel by viewModel<CCTVArchivePlayerViewModel>()
     private var mCurrentPlaybackData: CCTVArchivePlayerViewModel.PlayerIntervalChangeData? = null
-
-    @Suppress("DEPRECATION")
-    private var mExoPlayerView: PlayerView? = null
 
     //для полноэкранного режима
     private var lpContentWrap: ViewGroup.LayoutParams? = null
@@ -84,16 +82,19 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         hideVideoControllers()
     }
     private var audioEnabled: Boolean = false
-
-    private var canRenewToken = true
+    private var isFullscreen = false
+    private val fullscreenAnimator = FullscreenBoundsAnimator()
+    private var fullscreenBackCallback: OnBackPressedCallback? = null
+    private var originalOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    private var normalVideoBackground: Drawable? = null
 
     //список временных интервалов архива, которые есть на сервере, внутри выбранного пользователем интервала просмотра архива
     private var archiveRanges = mutableListOf<TimeInterval>()
 
-    //индекс проигрываемого в данный момент архивного интервала
-    private var currentArchiveRangeIndex = -1
-
-    private var lpPanelPlay: ViewGroup.LayoutParams? = null
+    private val args: CCTVArchivePlayerFragmentArgs by navArgs()
+    private val dayRanges by lazy { args.dayRanges.toList() }
+    private val chosenDate by lazy { args.selectedDate }
+    private val chosenCamera by lazy { args.selectedCamera }
 
     private fun generateArchiveRanges() {
         archiveRanges.clear()
@@ -103,7 +104,7 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
             val rangeTo = this.to
 
             //ищем пересечения с интервалами из архива
-            mCCTVViewModel.availableRanges.forEach {range ->
+            dayRanges.forEach { range ->
                 if ((rangeFrom < range.endDate) && (range.startDate < rangeTo)) {
                     val intersectionLeft = if (rangeFrom > range.startDate) rangeFrom else range.startDate
                     val intersectionRight = if (rangeTo < range.endDate) rangeTo else range.endDate
@@ -118,7 +119,7 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
             }
         }
 
-        mViewModel.setAvailableRanges(mCCTVViewModel.availableRanges)
+        mViewModel.setAvailableRanges(dayRanges)
         binding.rangePlayer.setAvailableIntervals(mCurrentPlaybackData?.interval, archiveRanges)
         //rangePlayer.setBarHeight(2.dpToPx())
     }
@@ -129,7 +130,7 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         val rangeTo = interval.to
 
         //ищем пересечения с интервалами из архива
-        mCCTVViewModel.availableRanges.forEach {range ->
+        dayRanges.forEach { range ->
             if ((rangeFrom < range.endDate) && (range.startDate < rangeTo)) {
                 val intersectionLeft = if (rangeFrom > range.startDate) rangeFrom else range.startDate
                 val intersectionRight = if (rangeTo < range.endDate) rangeTo else range.endDate
@@ -150,71 +151,14 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     private fun playerSeekTo(ms: Long) {
         Timber.d("__Q__  call  playerSeekTo = $ms")
 
-        if (archiveRanges.size == 0) {
-            return
-        }
+        if (archiveRanges.isEmpty() || mPlayer == null) return
 
-        if (mPlayer == null) {
-            return
-        }
-
-        var seekToTime = archiveRanges.first().from.plusSeconds(ms / 1000)
-
-        //ищем индекс архивного интервала
-        var foundIndex = -1
-        run loop@ {
-            archiveRanges.forEachIndexed { index, timeInterval ->
-                if (timeInterval.from <= seekToTime && seekToTime < timeInterval.to) {
-                    foundIndex = index
-                    return@loop
-                }
-
-                if (seekToTime < timeInterval.from) {
-                    foundIndex = index
-                    return@loop
-                }
-            }
-        }
-
-        if (foundIndex < 0) {
-            foundIndex = 0
-            seekToTime = archiveRanges.first().from
-        }
-
-        var isNewMedia = false
-        if (foundIndex != currentArchiveRangeIndex) {
-            currentArchiveRangeIndex = foundIndex
-            isNewMedia = true
-        }
-
-        if (seekToTime < archiveRanges[currentArchiveRangeIndex].from) {
-            seekToTime = archiveRanges[currentArchiveRangeIndex].from
-        }
-
-        val seekMediaTo = seekToTime.timeInMs() - archiveRanges[currentArchiveRangeIndex].from.timeInMs()
-        if (isNewMedia) {
-            prepareMedia(seekMediaTo, mPlayer?.playWhenReady ?: false)
-        } else {
-            mPlayer?.seekTo(seekToTime.timeInMs() - archiveRanges[currentArchiveRangeIndex].from.timeInMs())
-        }
-        binding.rangePlayer.slider.setSeekFromPlayer(playerCurrentPosition())
+        playbackController?.seek(ms)
     }
 
     //текущая позиция видео в миллисекундах внутри интервала
     private fun playerCurrentPosition(): Long {
-        if (archiveRanges.size == 0) {
-            return 0L
-        }
-
-        if (mPlayer == null) {
-            return 0L
-        }
-
-        if (currentArchiveRangeIndex < 0) {
-            return 0L
-        }
-
-        return archiveRanges[currentArchiveRangeIndex].from.timeInMs() - archiveRanges.first().from.timeInMs() + (mPlayer?.currentPosition() ?: 0)
+        return mViewModel.playbackState.value?.positionMs ?: 0L
     }
 
     //общая длительность интервала
@@ -225,13 +169,12 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     companion object {
         private const val MAX_SPEED_UP_VALUE = 16.0
         private const val MIN_SPEED_DOWN_VALUE = 0.25
-        private const val prepareVideoWait = 1L
 
         const val INACTIVE_PERIOD_MS = 5_000L  //период бездествия пользователя в миллисекундах, спустя который скрываются видео контроллеры
     }
 
     override fun onUserInteraction() {
-        if (mCCTVViewModel.isFullscreen.value == true) {
+        if (isFullscreen) {
             resetInactiveTimer()
         }
     }
@@ -242,18 +185,20 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     }
 
     private fun hideVideoControllers() {
-        if (mCCTVViewModel.isFullscreen.value == true) {
+        if (isFullscreen) {
             binding.contentWrap.visibility = View.GONE
             binding.mFullScreens.visibility = View.GONE
+            binding.tvFullscreenTitle.isVisible = false
             binding.mMute.isVisible = false
             areVideoControllersShown = false
         }
     }
 
     private fun showVideoControllers() {
-        if (mCCTVViewModel.isFullscreen.value == true) {
+        if (isFullscreen) {
             binding.contentWrap.visibility = View.VISIBLE
             binding.mFullScreens.visibility = View.VISIBLE
+            binding.tvFullscreenTitle.isVisible = true
             binding.mMute.isVisible = audioEnabled
             areVideoControllersShown = true
             resetInactiveTimer()
@@ -271,40 +216,93 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     }
 
     override fun onDestroyView() {
-        if (mCCTVViewModel.isFullscreen.value == true) {
+        fullscreenAnimator.finish()
+        (activity as? MainActivity)?.clearExitFullscreenListener(this)
+        if (isFullscreen) {
+            activity?.requestedOrientation = originalOrientation
             (activity as? MainActivity)?.showSystemUI()
         }
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         (activity as? MainActivity)?.setUserInteractionListener(null)
-
+        hideVideoControllersHandler.removeCallbacks(hideVideoControllersRunnable)
+        playbackController?.detach()
+        playbackController = null
+        maskJobs.values.forEach { it.cancel() }
+        maskJobs.clear()
+        binding.rangePlayer.setMaskImages(emptyList())
+        binding.rangeTrimmer.setMaskImages(emptyList())
+        binding.rvTimeFragmentButtons.adapter = null
+        adapter = null
+        isFullscreen = false
+        fullscreenBackCallback = null
+        normalVideoBackground = null
+        _binding = null
         super.onDestroyView()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        requireNotNull(arguments).let {
-            chosenDate = CCTVArchivePlayerFragmentArgs.fromBundle(it).chosenDate
-        }
-
-        val camera = mCCTVViewModel.chosenCamera.value
-
-        //для теста
-        Timber.d("debug_dmm ActivityCreated: $camera")
-
-        val initialThumb = mCCTVViewModel.initialThumb
-        camera?.let { cam ->
-            mViewModel.initialize(cam, initialThumb)
-        }
-        context?.let { context ->
-            setupUi(context)
-            setupObserve(context)
-        }
-
+        super.onViewCreated(view, savedInstanceState)
+        mViewModel.initialize(chosenCamera)
+        playbackController = ArchivePlaybackController(
+            viewLifecycleOwner.lifecycleScope,
+            mViewModel::resolveArchiveSource,
+            mViewModel::onPlaybackState,
+            mViewModel::showGlobalError,
+            mViewModel.playbackState.value ?: ArchivePlaybackController.State(),
+            requiresFreshHlsUrl = mViewModel.requiresFreshHlsUrl
+        )
+        setupUi()
+        setupObserve()
         additionalSetup()
     }
 
     protected open fun additionalSetup() {}
 
+    override fun onResume() {
+        super.onResume()
+        (activity as? MainActivity)?.setExitFullscreenListener(this)
+        if (isFullscreen) resetInactiveTimer()
+    }
+
+    override fun onPause() {
+        fullscreenAnimator.finish()
+        hideVideoControllersHandler.removeCallbacks(hideVideoControllersRunnable)
+        (activity as? MainActivity)?.clearExitFullscreenListener(this)
+        super.onPause()
+    }
+
+    override fun onExitFullscreen() {
+        if (isFullscreen && _binding != null) changeFullscreen(false)
+    }
+
+    private fun changeFullscreen(fullscreen: Boolean) {
+        if (_binding == null || isFullscreen == fullscreen) return
+        isFullscreen = fullscreen
+        fullscreenBackCallback?.isEnabled = fullscreen
+        fullscreenAnimator.animate(
+            root = binding.root,
+            video = binding.videoWrap,
+            surface = binding.mPlayerView.videoSurfaceView as? android.view.SurfaceView,
+            window = activity?.window,
+            enabled = isResumed,
+            awaitFrame = { ready ->
+                val player = binding.mPlayerView.player
+                val listener = object : com.google.android.exoplayer2.Player.Listener {
+                    override fun onRenderedFirstFrame() = ready()
+                }
+                player?.addListener(listener)
+                val cancel: () -> Unit = { player?.removeListener(listener) }
+                cancel
+            },
+            changeLayout = {
+                hideVideoControllersHandler.removeCallbacks(hideVideoControllersRunnable)
+                if (fullscreen) setFullscreenMode() else setNormalMode()
+            }
+        )
+    }
+
     private fun setFullscreenMode() {
+        originalOrientation = requireActivity().requestedOrientation
         lpContentWrap = ConstraintLayout.LayoutParams(binding.contentWrap.layoutParams as ConstraintLayout.LayoutParams)
 
         lpVideoWrap = binding.videoWrap.layoutParams
@@ -321,11 +319,15 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         binding.imageView.visibility = View.INVISIBLE
         binding.ivBack.visibility = View.INVISIBLE
         binding.tvTitle.visibility = View.INVISIBLE
+        binding.tvFullscreenTitle.isVisible = true
         (activity as? MainActivity)?.hideSystemUI()
 
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding.contentWrap.background = null
+        binding.contentWrap.clipToOutline = false
+        binding.videoWrap.clipToOutline = false
+        binding.videoWrap.setBackgroundColor(Color.BLACK)
         binding.svContentWrap.background = null
         binding.flVideoPlayback.setBackgroundColor(Color.BLACK)
         binding.llControls.background = ColorDrawable(Color.parseColor("#77000000"))
@@ -337,6 +339,9 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         val lp2 = binding.videoWrap.layoutParams as ConstraintLayout.LayoutParams
         lp2.width = ConstraintLayout.LayoutParams.MATCH_PARENT
         lp2.height = ConstraintLayout.LayoutParams.MATCH_PARENT
+        lp2.setMargins(0, 0, 0, 0)
+        lp2.marginStart = 0
+        lp2.marginEnd = 0
         lp2.topToTop = R.id.clVideoPlayback
         lp2.bottomToBottom = R.id.clVideoPlayback
         lp2.startToStart = R.id.clVideoPlayback
@@ -352,9 +357,9 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         lp.height = ConstraintLayout.LayoutParams.WRAP_CONTENT
         binding.contentWrap.layoutParams = lp
         binding.contentWrap.requestLayout()
-        (binding.mPlayerView.parent as ZoomLayout).resetZoom()
+        (binding.mPlayerView.parent as TouchInterceptorZoomLayout).resetZoom()
 
-        lpPanelPlay = LinearLayout.LayoutParams(binding.panelPlay.layoutParams as ViewGroup.MarginLayoutParams)
+        binding.panelPlay.applyBottomNavInsetsToMargin()
 
         adapter?.setFullscreen(true)
         binding.tvSpeedUp.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_filled))
@@ -380,10 +385,13 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
 
     @SuppressLint("SourceLockedOrientationActivity")
     private fun setNormalMode() {
-        if (activity?.requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+        // Orientation is not a mode flag: the system/flavor may already be portrait.
+        if (lpVideoWrap != null) {
             binding.contentWrap.visibility = View.VISIBLE
             binding.mFullScreens.visibility = View.VISIBLE
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            activity?.requestedOrientation = originalOrientation
+            binding.mMute.isVisible = audioEnabled
+            areVideoControllersShown = true
 
             (binding.videoWrap.parent as ViewGroup).removeView(binding.videoWrap)
             if (videoWrapAspectRatio > 0f) binding.videoWrap.setAspectRatio(videoWrapAspectRatio)
@@ -393,18 +401,19 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
 
             addTrimAndMainAction()
 
-            lpPanelPlay?.let {
-                binding.panelPlay.layoutParams = it
-                binding.panelPlay.requestLayout()
-            }
+            binding.panelPlay.removeBottomNavInsetsFromMargin()
 
             //показываем скрытые элементы
             binding.imageView.visibility = View.VISIBLE
             binding.ivBack.visibility = View.VISIBLE
             binding.tvTitle.visibility = View.VISIBLE
+            binding.tvFullscreenTitle.isVisible = false
             (activity as? MainActivity)?.showSystemUI()
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+            binding.contentWrap.clipToOutline = true
+            binding.videoWrap.clipToOutline = true
+            binding.videoWrap.background = normalVideoBackground
             binding.contentWrap.background = ContextCompat.getDrawable(requireContext(), R.drawable.background_dialog)
             binding.svContentWrap.background =
                 ColorDrawable(ContextCompat.getColor(requireContext(), R.color.dialog_background))
@@ -423,7 +432,7 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
 
             binding.contentWrap.layoutParams = lpContentWrap
             binding.contentWrap.requestLayout()
-            (binding.mPlayerView.parent as ZoomLayout).resetZoom()
+            (binding.mPlayerView.parent as TouchInterceptorZoomLayout).resetZoom()
 
             adapter?.setFullscreen(false)
             binding.tvSpeedUp.setTextColor(ContextCompat.getColor(requireContext(), R.color.no_accent))
@@ -449,33 +458,32 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         binding.llControls.addView(binding.btnMainAction)
     }
 
-    private fun setupUi(context: Context) {
+    private fun setupUi() {
+        val context = requireContext()
         binding.contentWrap.clipToOutline = true
         binding.videoWrap.clipToOutline = true
+        normalVideoBackground = binding.videoWrap.background
+        fullscreenBackCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = onExitFullscreen()
+        }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
 
         binding.ivBack.setOnClickListener {
             this.findNavController().popBackStack()
         }
         binding.mFullScreens.setOnClickListener {
-            mCCTVViewModel.isFullscreen.value?.let {
-                mCCTVViewModel.setFullscreen(!it)
-            }
+            changeFullscreen(!isFullscreen)
         }
 
         binding.mMute.setOnClickListener {
-            val player = mPlayer ?: return@setOnClickListener
-            val isMuted = player.isMuted
+            val isMuted = mPlayer?.isMuted != false
             setMute(!isMuted)
         }
         binding.tvTitle.text = getString(R.string.cctv_video_from_date, chosenDate.format(mDateFormatter))
+        binding.tvFullscreenTitle.text = binding.tvTitle.text
         adapter = TimeFragmentButtonsAdapter(
-            chosenDate, mCCTVViewModel.availableRanges,
-            {
-                mViewModel.changePlayerInterval(it)
-            },
-            {
-                mViewModel.positionItemRecyclerViewInterval(it)
-            }
+            chosenDate, dayRanges,
+            { mViewModel.changePlayerInterval(it) },
+            { mViewModel.positionItemRecyclerViewInterval(it) }
         )
         adapter?.select(
             mViewModel.positionRecyclerViewInterval.value ?: 0
@@ -483,52 +491,28 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         binding.rvTimeFragmentButtons.let {
             it.layoutManager = LinearLayoutManager(context, RecyclerView.HORIZONTAL, false)
             it.addItemDecoration(
-                DividerItemDecoration(
-                    context,
-                    DividerItemDecoration.HORIZONTAL
-                ).apply {
-                    setDrawable(
-                        ContextCompat.getDrawable(
-                            requireContext(),
-                            R.drawable.divider_empty
-                        ) as Drawable
-                    )
+                DividerItemDecoration(context, DividerItemDecoration.HORIZONTAL).apply {
+                    setDrawable(ContextCompat.getDrawable(requireContext(), R.drawable.divider_empty) as Drawable)
                 }
             )
             it.adapter = adapter
-
             toggleMainActionVisibility(adapter?.itemCount ?: 0)
         }
-        binding.btnPlay.setOnClickListener {
-            mViewModel.toggleVideoPlay()
-        }
-        binding.tvSpeedDown.setOnClickListener {
-            mViewModel.changeSpeed(0.5)
-        }
-        binding.tvSpeedUp.setOnClickListener {
-            mViewModel.changeSpeed(2.0)
-        }
-        binding.btnMainAction.setOnClickListener {
-            mViewModel.pressMainButton(context)
-        }
-        binding.btnToPlayMode.setOnClickListener {
-            mViewModel.changeUIMode(CCTVArchivePlayerViewModel.UiMode.Play)
-        }
+        binding.btnPlay.setOnClickListener { mViewModel.toggleVideoPlay() }
+        binding.tvSpeedDown.setOnClickListener { mViewModel.changeSpeed(0.5) }
+        binding.tvSpeedUp.setOnClickListener { mViewModel.changeSpeed(2.0) }
+        binding.btnMainAction.setOnClickListener { mViewModel.pressMainButton(context) }
+        binding.btnToPlayMode.setOnClickListener { mViewModel.changeUIMode(CCTVArchivePlayerViewModel.UiMode.Play) }
         binding.btnStepPlus.setOnClickListener {
-            binding.rangeTrimmer.slider.interval?.let {
-                mViewModel.changeTrimmerIntervalTo(15 * 60, it)
-            }
+            binding.rangeTrimmer.slider.interval?.let { mViewModel.changeTrimmerIntervalTo(15 * 60, it) }
         }
         binding.btnStepMinus.setOnClickListener {
-            binding.rangeTrimmer.slider.interval?.let {
-                mViewModel.changeTrimmerIntervalTo(-15 * 60, it)
-            }
+            binding.rangeTrimmer.slider.interval?.let { mViewModel.changeTrimmerIntervalTo(-15 * 60, it) }
         }
         binding.rangePlayer.slider.run {
             setCurrentDate(chosenDate)
             setSeekChangeListener { progress ->
                 playerSeekTo((playerDuration() * progress).toLong())
-                mViewModel.savePlayerState(playerCurrentPosition())
             }
         }
         binding.rangeTrimmer.slider.run {
@@ -537,15 +521,42 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
                 mViewModel.saveCurrentSelection(TimeInterval(from, to, DataModule.serverTz))
             }
             setTrimMoveListener { progress ->
-                interval?.let {
-                    mViewModel.downloadThumbAt(progress, it)
-                }
+                interval?.let { mViewModel.downloadThumbAt(progress, it) }
             }
         }
     }
 
     protected open fun toggleMainActionVisibility(itemCount: Int) {
         binding.btnMainAction.isVisible = itemCount > 0
+    }
+
+    private val maskJobs = mutableMapOf<Boolean, kotlinx.coroutines.Job>()
+
+    private fun loadMaskImagesWithGlide(urls: List<com.sesameware.smartyard_oem.ui.common.player.CCTVPreview>, trim: Boolean, onLoaded: (List<Bitmap?>) -> Unit) {
+        maskJobs.remove(trim)?.cancel()
+        val requests = Glide.with(requireContext().applicationContext)
+        maskJobs[trim] = viewLifecycleOwner.lifecycleScope.launch {
+            val bitmaps = withContext(Dispatchers.IO) {
+                urls.map { model ->
+                    val target = requests.asBitmap().load(model)
+                        .signature(com.bumptech.glide.signature.ObjectKey(model.cacheKey))
+                        .submit(480, 270)
+                    try {
+                        // Copy before clearing: sliders must not hold a bitmap returned to Glide's pool.
+                        kotlinx.coroutines.runInterruptible {
+                            target.get(30, java.util.concurrent.TimeUnit.SECONDS).copy(Bitmap.Config.ARGB_8888, false)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        requests.clear(target)
+                    }
+                }
+            }
+            if (_binding != null) onLoaded(bitmaps)
+        }
     }
 
     fun setMute(isMuted: Boolean) {
@@ -555,45 +566,33 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         }
     }
 
-    override fun onExitFullscreen() {
-        if (mCCTVViewModel.isFullscreen.value == true) {
-            mCCTVViewModel.setFullscreen(false)
-        }
-    }
-
     override fun onStart() {
         super.onStart()
         Timber.d("__Q__   createPlayer from onStart")
-        mPlayer = createPlayer(mCCTVViewModel.chosenCamera.value?.serverType, binding.mPlayerView)
-        mCurrentPlaybackData?.run {
-            changeVideoSource(this)
-        }
+        mViewModel.changePlayerInterval.value?.let { changeVideoSource(it) }
+        mPlayer = createPlayer(binding.mPlayerView)
+        playbackController?.attach(requireNotNull(mPlayer))
+        playbackController?.setSpeed((mViewModel.playSpeed.value ?: 1.0).toFloat())
     }
 
     override fun onStop() {
         super.onStop()
 
+        playbackController?.detach()
         setMute(true)
         mViewModel.stopVideoPlay()
         Timber.d("__Q__   releasePlayer from onStop")
         releasePlayer()
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun setupObserve() {
+        val context = requireContext()
 
-        mViewModel.restoreSeek()
-        if (mExoPlayerView == null) {
-            mExoPlayerView = view?.findViewById(R.id.mPlayerView)
-        }
-    }
-
-    private fun setupObserve(context: Context) {
         mViewModel.changePlayerInterval.observe(
             viewLifecycleOwner,
-            EventObserver {
-                binding.rangePlayer.slider.setIntervalPlayer(it.interval)
-                changeVideoSource(it)
+            { data ->
+                binding.rangePlayer.slider.setIntervalPlayer(data.interval)
+                changeVideoSource(data)
             }
         )
 
@@ -607,56 +606,36 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
 
         mViewModel.shiftPickerPosition.observe(
             viewLifecycleOwner,
-            EventObserver {
-                binding.rangeTrimmer.slider.shiftPickerPositionByMs(it)
-            }
+            EventObserver { binding.rangeTrimmer.slider.shiftPickerPositionByMs(it) }
         )
 
-        mViewModel.playState.observe(
-            viewLifecycleOwner
-        ) { playing ->
+        mViewModel.playState.observe(viewLifecycleOwner) { playing ->
             binding.btnPlay.isSelected = playing
-            mPlayer?.playWhenReady = playing
+            playbackController?.setPlaying(playing)
         }
 
-        mViewModel.playSpeed.observe(
-            viewLifecycleOwner
-        ) { num ->
+        mViewModel.playSpeed.observe(viewLifecycleOwner) { num ->
             if (num == MAX_SPEED_UP_VALUE) {
                 binding.tvSpeedUp.text = ""
             } else {
-                val speedUpText = (num * 2).clamp(0.25, 32.0)
-                    .toString().removeTrailingZeros()
-                binding.tvSpeedUp.text =
-                    getString(
-                        R.string.cctv_speed_template,
-                        speedUpText
-                    )
+                val speedUpText = (num * 2).clamp(0.25, 32.0).toString().removeTrailingZeros()
+                binding.tvSpeedUp.text = getString(R.string.cctv_speed_template, speedUpText)
             }
             if (num == MIN_SPEED_DOWN_VALUE) {
                 binding.tvSpeedDown.text = ""
             } else {
-                val speedDownText = (num * 0.5).clamp(0.125, 8.0)
-                    .toString().removeTrailingZeros()
-                binding.tvSpeedDown.text =
-                    getString(
-                        R.string.cctv_speed_template,
-                        speedDownText
-                    )
+                val speedDownText = (num * 0.5).clamp(0.125, 8.0).toString().removeTrailingZeros()
+                binding.tvSpeedDown.text = getString(R.string.cctv_speed_template, speedDownText)
             }
-            mPlayer?.setPlaybackSpeed(num.toFloat())
+            playbackController?.setSpeed(num.toFloat())
         }
 
         mViewModel.videoLoaderVisible.observe(
             viewLifecycleOwner,
-            EventObserver { visible ->
-                binding.mVideoLoader.show(visible)
-            }
+            EventObserver { visible -> binding.mVideoLoader.show(visible) }
         )
 
-        mViewModel.uiMode.observe(
-            viewLifecycleOwner
-        ) { mode ->
+        mViewModel.uiMode.observe(viewLifecycleOwner) { mode ->
             mode?.run {
                 when (this) {
                     CCTVArchivePlayerViewModel.UiMode.Trim -> setTrimMode(true)
@@ -665,22 +644,12 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
             }
         }
 
-        mViewModel.restoreSeek.observe(
-            viewLifecycleOwner,
-            EventObserver { position ->
-                binding.rangePlayer.slider.setSeekFromPlayer(position)
-                playerSeekTo(position)
-                mPlayer?.playWhenReady = (mViewModel.playState.value ?: false)
-            }
-        )
-
-        mViewModel.updateSeekTick.observe(
-            viewLifecycleOwner,
-            EventObserver {
-                binding.rangePlayer.slider.setSeekFromPlayer(playerCurrentPosition())
-                mViewModel.savePlayerState(playerCurrentPosition())
-            }
-        )
+        mViewModel.playbackState.observe(viewLifecycleOwner) { state ->
+            binding.btnPlay.isSelected = state.playing
+            binding.rangePlayer.slider.setSeekFromPlayer(state.positionMs)
+            if (state.playing) activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
 
         mViewModel.alertEvent.observe(
             viewLifecycleOwner,
@@ -691,54 +660,27 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
                         R.string.cctv_dialog_video_prepare_title,
                         R.string.cctv_dialog_video_prepare_message,
                         R.string.cctv_dialog_video_prepare_button
-                    ) {
-                    }
+                    ) {}
                 }
             }
         )
 
-        mViewModel.playerMaskImages.observe(
-            viewLifecycleOwner,
-            EventObserver { images ->
-                binding.rangePlayer.setMaskImages(images)
-            }
-        )
-
-        mViewModel.trimmerMaskImages.observe(
-            viewLifecycleOwner,
-            EventObserver { images ->
-                binding.rangeTrimmer.setMaskImages(images)
-            }
-        )
-
-        mViewModel.trimmerPreviewImage.observe(
-            viewLifecycleOwner
-        ) { image ->
-            view?.findViewById<ImageView>(R.id.mPreview)?.setImageBitmap(image)
-        }
-
-        mCCTVViewModel.isFullscreen.observe(
-            viewLifecycleOwner
-        ) { fullscreen ->
-            if (fullscreen) {
-                setFullscreenMode()
-            } else {
-                setNormalMode()
+        mViewModel.playerMaskUrls.observe(viewLifecycleOwner) { urls ->
+            loadMaskImagesWithGlide(urls, false) { bitmaps ->
+                binding.rangePlayer.setMaskImages(bitmaps)
             }
         }
 
-        mCCTVViewModel.chosenCamera.observe(
-            viewLifecycleOwner
-        ) {
-            it?.let { cctvData ->
-                val initialThumb = mCCTVViewModel.initialThumb
-                mViewModel.initialize(cctvData, initialThumb)
-                mCurrentPlaybackData?.run {
-                    Timber.d("__Q__   releasePlayer from chosenCamera observer")
-                    releasePlayer()
-                    Timber.d("__Q__   createPlayer from chosenCamera observer")
-                    createPlayer(cctvData.serverType, binding.mPlayerView)
-                    changeVideoSource(this)
+        mViewModel.trimmerMaskUrls.observe(viewLifecycleOwner) { urls ->
+            loadMaskImagesWithGlide(urls, true) { bitmaps ->
+                binding.rangeTrimmer.setMaskImages(bitmaps)
+            }
+        }
+
+        mViewModel.trimmerPreviewUrl.observe(viewLifecycleOwner) { url ->
+            if (url != null) {
+                view?.findViewById<ImageView>(R.id.mPreview)?.let { previewView ->
+                    Glide.with(this).load(url).signature(com.bumptech.glide.signature.ObjectKey(url.cacheKey)).into(previewView)
                 }
             }
         }
@@ -757,99 +699,41 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     }
 
     private fun createPlayer(
-        serverType: MediaServerType?,
         @Suppress("DEPRECATION") videoView: PlayerView
-    ): BaseCCTVPlayer {
+    ): DefaultCCTVPlayer {
         Timber.d("__Q__ createPlayer()")
 
         val callbacks = object : BaseCCTVPlayer.Callbacks {
             override fun onPlayerStateReady(player: DefaultCCTVPlayer) {
-                canRenewToken = true
-                (mPlayer as? DefaultCCTVPlayer)?.getPlayer()?.videoFormat?.let {
+                player.getPlayer()?.videoFormat?.let {
                     if (it.width > 0 && it.height > 0) {
-                        (binding.mPlayerView.parent as ZoomLayout).setAspectRatio(it.width.toFloat() / it.height.toFloat())
+                        binding.zlArchive.setAspectRatio(it.width.toFloat() / it.height.toFloat())
                     }
                 }
-                if (mPlayer?.playWhenReady == true) {
-                    activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-                mViewModel.changePlaybackState(Player.STATE_READY)
+                playbackController?.onReady()
             }
 
             override fun onPlayerStateEnded() {
-                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                if (currentArchiveRangeIndex < archiveRanges.size - 1) {
-                    ++currentArchiveRangeIndex
-                    prepareMedia(0L, mPlayer?.playWhenReady == true)
-                }
-                mViewModel.changePlaybackState(Player.STATE_ENDED)
+                playbackController?.onEnded()
             }
 
             override fun onPlayerStateBuffering() {
-                mViewModel.changePlaybackState(Player.STATE_BUFFERING)
-            }
-
-            override fun onPlayerStateIdle() {
-                activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                mViewModel.changePlaybackState(Player.STATE_IDLE)
+                playbackController?.onBuffering()
             }
 
             override fun onPlayerError(exception: Exception) {
-                mViewModel.showVideoLoader(false)
-
-                (exception as? ExoPlaybackException)?.let { error ->
-                    if (error.type == ExoPlaybackException.TYPE_SOURCE) {
-                        if (canRenewToken) {
-                            canRenewToken = false
-
-                            //перезапрашиваем список камер
-                            mCCTVViewModel.cctvModel.value?.let {
-                                mCCTVViewModel.refreshCameras(it)
-                            }
-                        } else {
-                            mCCTVViewModel.showGlobalError(error.sourceException)
-                        }
-                    }
-
-                    if (error.type == ExoPlaybackException.TYPE_RENDERER) {
-                        if (forceVideoTrack) {
-                            forceVideoTrack = false
-
-                            mViewModel.stopVideoPlay()
-                            Timber.d("__Q__   releasePlayer from onPlayerError")
-                            releasePlayer()
-                            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-                            Timber.d("__Q__   createPlayer from onPlayerError")
-                            mPlayer = createPlayer(mCCTVViewModel.chosenCamera.value?.serverType, binding.mPlayerView)
-                            mCurrentPlaybackData?.run {
-                                changeVideoSource(this)
-                            }
-                            mViewModel.restoreSeek()
-                            if (mExoPlayerView == null) {
-                                mExoPlayerView = view?.findViewById(R.id.mPlayerView)
-                            }
-                        }
-                    }
-
-                    return
-                }
-
-                mCCTVViewModel.showGlobalError(exception)
+                playbackController?.onError(exception)
             }
 
             override fun onAudioAvailabilityChanged(isAvailable: Boolean) {
-                binding.mMute.isVisible = isAvailable
+                binding.mMute.isVisible = isAvailable && (!isFullscreen || areVideoControllersShown) &&
+                    mViewModel.uiMode.value == CCTVArchivePlayerViewModel.UiMode.Play
                 audioEnabled = isAvailable
                 if (isAvailable) setMute(true)
             }
         }
 
-        val player = when (serverType) {
-            MediaServerType.MACROSCOP -> MacroscopPlayer(requireContext(), callbacks)
-            MediaServerType.FORPOST -> ForpostPlayer(requireContext(), callbacks)
-            else -> DefaultCCTVPlayer(requireContext(), callbacks)
-        }
+        val player = DefaultCCTVPlayer(requireContext(), callbacks)
         videoView.player = player.getPlayer()
         videoView.useController = false
 
@@ -858,12 +742,8 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         p.addView(videoView, 0)
 
         binding.zlArchive.setSingleTapConfirmedListener {
-            if (mCCTVViewModel.isFullscreen.value == true) {
-                if (areVideoControllersShown) {
-                    hideVideoControllers()
-                } else {
-                    showVideoControllers()
-                }
+            if (isFullscreen) {
+                if (areVideoControllersShown) hideVideoControllers() else showVideoControllers()
             }
         }
 
@@ -881,10 +761,10 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
                 }
                 playerSeekTo(currentPosition)
 
-                val ivAnimation: ImageView? = if (seekStep < 0) {
-                    view?.findViewById(R.id.ivBackwardArchive)
+                val ivAnimation = if (seekStep < 0) {
+                    binding.ivBackwardArchive
                 } else {
-                    view?.findViewById(R.id.ivForwardArchive)
+                    binding.ivForwardArchive
                 }
 
                 //делаем анимацию значка перемотки
@@ -895,46 +775,39 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         return player
     }
 
-    private fun prepareMedia(seekMediaTo: Long = 0, doPlay: Boolean = false) {
-        mViewModel.showVideoLoader(true)
-        try {
-            val archiveRange = archiveRanges[currentArchiveRangeIndex]
-            val hls = mCCTVViewModel.chosenCamera.value?.getHlsAt(archiveRange.from, archiveRange.durationSeconds, DataModule.serverTz)
-            mPlayer?.prepareMedia(
-                hls,
-                archiveRange.fromUtc,
-                archiveRange.durationSeconds,
-                seekMediaTo,
-                doPlay,
-                enableSound = mCCTVViewModel.chosenCamera.value?.hasSound ?: true
-            )
-        } catch (e: Throwable) {
-            mViewModel.showVideoLoader(false)
-            mViewModel.handleError(e)
-        }
-    }
-
-    private fun changeVideoSource(
-        data: CCTVArchivePlayerViewModel.PlayerIntervalChangeData
-    ) {
+    private fun changeVideoSource(data: CCTVArchivePlayerViewModel.PlayerIntervalChangeData) {
         mCurrentPlaybackData = data
 
         //создаем список проигрываемых интервалов
         generateArchiveRanges()
-        currentArchiveRangeIndex = 0
-
-        prepareMedia(0L, mPlayer?.playWhenReady ?: false)
+        val interval = data.interval
+        playbackController?.select(
+            interval.fromUtc * 1000,
+            org.threeten.bp.ZonedDateTime.of(interval.to, org.threeten.bp.ZoneId.of(interval.timeZone)).toInstant().toEpochMilli(),
+            archiveRanges.sortedBy { it.fromUtc }.map {
+                ArchivePlaybackController.Segment(
+                    it.fromUtc * 1000,
+                    org.threeten.bp.ZonedDateTime.of(it.to, org.threeten.bp.ZoneId.of(it.timeZone)).toInstant().toEpochMilli()
+                )
+            },
+            mViewModel.seekMode,
+            mViewModel.playbackState.value ?: ArchivePlaybackController.State()
+        )
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        fullscreenAnimator.finish()
         super.onConfigurationChanged(newConfig)
 
         binding.rangePlayer.setupRV(requireContext())
-        (binding.mPlayerView.parent as ZoomLayout).resetZoom()
+        (binding.mPlayerView.parent as TouchInterceptorZoomLayout).resetZoom()
     }
 
     private fun releasePlayer() {
         Timber.d("__Q__ call releasePlayer()")
+        binding.mPlayerView.player = null
+        audioEnabled = false
+        binding.mMute.isVisible = false
         mPlayer?.releasePlayer()
         mPlayer = null
     }

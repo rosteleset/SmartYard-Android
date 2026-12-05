@@ -3,15 +3,21 @@ package com.sesameware.smartyard_oem.ui.custom_web_view
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.annotation.RequiresApi
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
+import com.sesameware.smartyard_oem.R
+import com.sesameware.smartyard_oem.ui.injectSmartYardThemeScript
 import org.koin.ext.clearQuotes
 import timber.log.Timber
 
@@ -171,6 +177,9 @@ class CustomWebViewClient(
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
+        val isDark = view?.context?.resources?.getBoolean(R.bool.is_webview_dark) ?: true
+        val themeMode = if (isDark) "dark" else "light"
+        view?.injectSmartYardThemeScript(themeMode)
 
         Timber.d("debug_web onPageStarted = $url")
     }
@@ -198,6 +207,33 @@ class CustomWebViewClient(
                 bottomFragment.changeLayout()
             }, 800)
         }*/
+    }
+
+    override fun onReceivedSslError(
+        view: WebView?,
+        handler: SslErrorHandler?,
+        error: SslError?
+    ) {
+        Timber.e("debug_web SSL_ERROR: code=${error?.primaryError}, url=${error?.url}")
+        super.onReceivedSslError(view, handler, error) // по умолчанию вызывает handler.cancel()
+    }
+
+    override fun onReceivedError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        error: WebResourceError?
+    ) {
+        Timber.e("debug_web ERROR: code=${error?.errorCode}, desc=${error?.description}, url=${request?.url}, main=${request?.isForMainFrame}")
+        super.onReceivedError(view, request, error)
+    }
+
+    override fun onReceivedHttpError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        errorResponse: WebResourceResponse?
+    ) {
+        Timber.e("debug_web HTTP_ERROR: status=${errorResponse?.statusCode}, url=${request?.url}")
+        super.onReceivedHttpError(view, request, errorResponse)
     }
 
     companion object {

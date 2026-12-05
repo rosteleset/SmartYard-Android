@@ -66,4 +66,8 @@ fastlane/readme.md
 # Marathonfile
 Marathonfile
 
+# HTTP Client credentials and local request history
+/api-test/push/http-client.private.env.json
+.http-client/
+
 flavors.gradle

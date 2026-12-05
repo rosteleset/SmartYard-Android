@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:background="@drawable/background_radius_video_clip">
+    <ImageView
+        android:id="@+id/ivPreview"
+        android:importantForAccessibility="no"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter" />
+
+    <include layout="@layout/stub_video" />
+
+    <TextView
+        android:id="@+id/tvFullscreenTitle"
+        style="@style/PlayerFullscreenTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAlignment="center"
+        android:layout_margin="16dp"
+        android:visibility="gone"
+        tools:visibility="visible"
+        tools:text="Sample text"/>
+</FrameLayout>

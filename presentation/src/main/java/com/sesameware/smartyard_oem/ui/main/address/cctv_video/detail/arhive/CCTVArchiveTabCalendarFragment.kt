@@ -8,22 +8,24 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.children
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
+import androidx.navigation.fragment.navArgs
 import com.kizitonwose.calendarview.model.CalendarMonth
 import com.kizitonwose.calendarview.ui.MonthHeaderFooterBinder
 import com.kizitonwose.calendarview.ui.ViewContainer
 import com.kizitonwose.calendarview.utils.yearMonth
-import com.sesameware.smartyard_oem.EventObserver
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCctvArchiveTabCalendarBinding
 import com.sesameware.smartyard_oem.daysOfWeekFromLocale
 import com.sesameware.smartyard_oem.setTextColorRes
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
+import com.sesameware.smartyard_oem.ui.main.address.cctv_video.AvailableRange
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.CCTVDetailFragmentDirections
-import com.sesameware.smartyard_oem.ui.main.address.cctv_video.CCTVViewModel
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.CalendarDayBinder
-import com.sesameware.smartyard_oem.ui.main.address.cctv_video.isDateInAvailableRanges
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.threeten.bp.LocalDate
 import org.threeten.bp.YearMonth
 import org.threeten.bp.format.DateTimeFormatter
@@ -42,14 +44,9 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
     private val titleSameYearFormatter = DateTimeFormatter.ofPattern("MMMM yyyy")
     private val titleFormatter = DateTimeFormatter.ofPattern("MMM yyyy")
 
-    private val mCCTVViewModel: CCTVViewModel by sharedStateViewModel()
+    private val mViewModel: CCTVArchiveTabCalendarViewModel by viewModel()
 
-    companion object {
-        fun newInstance(
-        ) = CCTVArchiveTabCalendarFragment().apply {
-            Timber.d("debug_dmm __new instance $this")
-        }
-    }
+    private val args: CCTVArchiveTabCalendarFragmentArgs by navArgs()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -57,22 +54,18 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View  {
         _binding = FragmentCctvArchiveTabCalendarBinding.inflate(inflater, container, false)
+        binding.root.applyBottomNavInsetsToPadding()
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.root.applyBottomNavInsetsToPadding()
         Timber.d("debug_dmm __onViewCreated")
-        mCCTVViewModel.closedRangeCalendar.observe(
-            viewLifecycleOwner,
-            EventObserver {
-                mCCTVViewModel.startDate = it.start
-                mCCTVViewModel.endDate = it.endInclusive
-                refreshArchiveCalendar()
-            }
-        )
+        mViewModel.loadPeriod(args.selectedCamera.id)
+        mViewModel.closedRangeCalendar.observe(viewLifecycleOwner) {
+            refreshArchiveCalendar()
+        }
     }
 
     private fun scrollToMonth(plus: Boolean) {
@@ -105,29 +98,31 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
 //            selectDate(date)
 //            (parentFragment as CCTVDetailFragment).navigateToCCTVTrimmerFragment(date)
 //        }
-        if (
-            rangeDays.contains(date) && isDateInAvailableRanges(date, mCCTVViewModel.availableRanges)
-        ) {
+        if (rangeDays.contains(date)) {
+            val ranges = mViewModel.availableRangesForDate(date)
+            if (ranges.isEmpty()) return
+
             selectDate(date)
-            navigateToCCTVArchivePlayerFragment(date)
+            navigateToCCTVArchivePlayerFragment(date, ranges)
         }
     }
 
-    private fun navigateToCCTVArchivePlayerFragment(chosenDate: LocalDate) {
-        val action =
-            CCTVDetailFragmentDirections.actionCCTVDetailFragmentToCCTVArchivePlayerFragment(
+    private fun navigateToCCTVArchivePlayerFragment(chosenDate: LocalDate, dayRanges: List<AvailableRange>) {
+        val action = CCTVDetailFragmentDirections
+            .actionCCTVDetailFragmentToCCTVArchivePlayerFragment(
+                args.selectedCamera,
                 chosenDate,
-                mCCTVViewModel.startDate
+                dayRanges.toTypedArray()
             )
 
-        findNavController().navigate(action)
+        findGlobalNavController().navigate(action)
     }
 
     private fun refreshArchiveCalendar() {
-        rangeDays = mCCTVViewModel.startDate.rangeTo(mCCTVViewModel.endDate)
+        rangeDays = mViewModel.startDate.rangeTo(mViewModel.endDate)
         val daysOfWeek = daysOfWeekFromLocale()
-        minYearMonth = mCCTVViewModel.startDate.yearMonth
-        maxYearMonth = mCCTVViewModel.endDate.yearMonth
+        minYearMonth = mViewModel.startDate.yearMonth
+        maxYearMonth = mViewModel.endDate.yearMonth
         currentYearMonth = maxYearMonth
 
         binding.archiveCalendar.setup(
@@ -141,12 +136,10 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
         binding.monthForward.setOnClickListener {
             scrollToMonth(true)
         }
-        binding.archiveCalendar.scrollToMonth(currentYearMonth)
-
         binding.archiveCalendar.dayBinder = CalendarDayBinder(
-            today = mCCTVViewModel.endDate,
+            today = mViewModel.endDate,
             rangeDays = rangeDays,
-            availableRanges = mCCTVViewModel.availableRanges,
+            availableRanges = mViewModel.availableRanges,
             notifyDate = { old, new ->
                 old?.let {
                     binding.archiveCalendar.notifyDateChanged(it)
@@ -158,7 +151,7 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
 
         binding.archiveCalendar.monthScrollListener = { calendarMonth ->
             updateModButtons(calendarMonth.yearMonth)
-            binding.monthTitle.text = if (calendarMonth.year == mCCTVViewModel.endDate.year) {
+            binding.monthTitle.text = if (calendarMonth.year == mViewModel.endDate.year) {
                 titleSameYearFormatter.format(calendarMonth.yearMonth)
                     .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
             } else {
@@ -184,15 +177,25 @@ class CCTVArchiveTabCalendarFragment : Fragment() {
                 }
             }
         }
+        binding.archiveCalendar.notifyCalendarChanged()
+        binding.archiveCalendar.scrollToMonth(currentYearMonth)
     }
 
     private fun selectDate(date: LocalDate) {
         (binding.archiveCalendar.dayBinder as CalendarDayBinder).selectDate(date)
     }
 
-    override fun onResume() {
-        super.onResume()
-
-        refreshArchiveCalendar()
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
+}
+
+/**
+ * Временный метод для перехода из табов в глобальный граф.
+ * TODO: Удалить функцию и заменить на обычный findNavController(), когда табы будут удалены.
+ */
+fun Fragment.findGlobalNavController(): NavController {
+    // Поднимаемся над NavHostFragment к родительскому CCTVDetailFragment
+    return requireParentFragment().requireParentFragment().findNavController()
 }

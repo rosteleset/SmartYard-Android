@@ -10,33 +10,13 @@ import com.google.android.exoplayer2.MediaItem
 import com.google.android.exoplayer2.PlaybackException
 import com.google.android.exoplayer2.PlaybackParameters
 import com.google.android.exoplayer2.Player
-import com.google.android.exoplayer2.Timeline
 import com.google.android.exoplayer2.Tracks
 import com.google.android.exoplayer2.source.MediaSource
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector
 import com.google.android.exoplayer2.upstream.HttpDataSource
 import com.google.android.exoplayer2.util.MimeTypes
 import com.google.android.exoplayer2.video.VideoSize
-import com.sesameware.data.DataModule
 import com.sesameware.data.player.log.PlayerLogger
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.FormBody
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import org.threeten.bp.Instant
-import org.threeten.bp.ZoneId
-import org.threeten.bp.ZoneOffset
-import org.threeten.bp.format.DateTimeFormatter
-import timber.log.Timber
-import java.util.Timer
-import java.util.concurrent.TimeUnit
-import kotlin.concurrent.fixedRateTimer
 
 abstract class BaseCCTVPlayer {
     open var isMuted: Boolean = true
@@ -159,7 +139,7 @@ open class DefaultCCTVPlayer(
         enableSound: Boolean
     ) {
         soundEnabled = enableSound
-        PlayerLogger.d("[EXO] Preparing media. URL: $mediaUrl")
+        PlayerLogger.d("[EXO] Preparing media")
         mPlayer?.setMediaItem(MediaItem.fromUri(Uri.parse(mediaUrl)))
         mPlayer?.prepare()
         mPlayer?.playWhenReady = doPlay
@@ -177,6 +157,8 @@ open class DefaultCCTVPlayer(
     }
 
     fun getPlayer(): ExoPlayer? = mPlayer
+
+    protected open fun handlePlaybackFailure(error: PlaybackException): Boolean = false
 
     private fun createPlayer() {
         PlayerLogger.i("[EXO] createPlayer called")
@@ -224,20 +206,22 @@ open class DefaultCCTVPlayer(
                 super.onPlayerError(error)
 
                 val cause = error.cause
-                val rawMsg = cause?.message ?: error.message
-                val cleanMsg = rawMsg?.lineSequence()?.firstOrNull()?.substringBefore("at ")?.trim() ?: "Unknown error"
-                val errorMsg = "[EXO] Player error [${error.errorCodeName}]: $cleanMsg"
-                PlayerLogger.e(message = errorMsg)
 
-                if (error is ExoPlaybackException && cause is HttpDataSource.HttpDataSourceException) {
-                    PlayerLogger.e(message = "[EXO] HTTP Error. Code: ${error.errorCode}")
+                PlayerLogger.e(message = "[EXO] Player error: ${error.errorCodeName} (${error.errorCode})")
+                var httpCause: Throwable? = cause
+                while (httpCause != null) {
+                    if (httpCause is HttpDataSource.InvalidResponseCodeException) {
+                        PlayerLogger.e(message = "[EXO] HTTP response status: ${httpCause.responseCode}")
+                        break
+                    }
+                    httpCause = httpCause.cause
                 }
 
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     PlayerLogger.e(message = "[EXO] BehindLiveWindowException! Player needs restart.")
                 }
 
-                callbacks?.onPlayerError(error)
+                if (!handlePlaybackFailure(error)) callbacks?.onPlayerError(error)
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -281,262 +265,6 @@ open class DefaultCCTVPlayer(
         return trackGroups.any { group ->
             (0 until group.length).any { i ->
                 MimeTypes.isAudio(group.getTrackFormat(i).sampleMimeType)
-            }
-        }
-    }
-}
-
-abstract class NoDurationPlayer(context: Context, callbacks: Callbacks? = null)
-    : DefaultCCTVPlayer(context, callbacks), CoroutineScope by MainScope() {
-
-    protected var httpClient: OkHttpClient
-
-    protected var fromUtc: Long = INVALID_POSITION
-    protected var duration: Long = INVALID_DURATION
-    protected var currentMediaPosition = 0L
-    protected var currentSegmentStart: Long = 0L
-    protected var currentSegmentTimePlayed: Long = 0L
-    protected var internalCurrentPosition: Long = 0L
-
-    protected var mUrl: String = ""
-    protected var progressTimer: Timer? = null
-    protected var isNewTimeline = false
-    protected var processSeeking = false
-
-    init {
-        Timber.d("__P__ init called")
-        mPlayer?.addListener(object : Player.Listener {
-            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                super.onTimelineChanged(timeline, reason)
-
-                //Timber.d("__P__  onTimelineChanged    currentPosition = ${mPlayer?.currentPosition}")
-                isNewTimeline = true
-                internalCurrentPosition = mPlayer?.currentPosition ?: 0L
-            }
-
-            override fun onPlaybackStateChanged(state: Int) {
-                super.onPlaybackStateChanged(state)
-
-                if (fromUtc != INVALID_POSITION && state == Player.STATE_READY && progressTimer == null) {
-                    progressTimer = fixedRateTimer("playerTimer", false, 0, 300) {
-                        launch(Dispatchers.Main) {
-                            mPlayer?.let { player ->
-                                //Timber.d("__P__ progressTimer    ${player.currentPosition}      $internalCurrentPosition     $isNewTimeline")
-                                if (player.currentPosition > internalCurrentPosition && !isNewTimeline) {
-                                    val delta = player.currentPosition - internalCurrentPosition
-                                    currentSegmentTimePlayed += delta
-                                    currentMediaPosition = currentSegmentStart + currentSegmentTimePlayed
-                                    if (currentMediaPosition > duration) {
-                                        player.stop()
-                                        clearProgressTimer()
-                                    }
-                                }
-                                internalCurrentPosition = player.currentPosition
-                                isNewTimeline = false
-                            }
-                        }
-                    }
-                } else if (mPlayer?.isPlaying == false) {
-                    clearProgressTimer()
-                }
-            }
-
-            override fun onRenderedFirstFrame() {
-                super.onRenderedFirstFrame()
-
-                processSeeking = false
-            }
-        })
-
-        val builder = OkHttpClient.Builder()
-        with(builder) {
-            connectTimeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
-            readTimeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
-            writeTimeout(REQUEST_TIMEOUT, TimeUnit.SECONDS)
-        }
-        httpClient = builder.build()
-    }
-
-    override fun seekTo(position: Long) {
-        Timber.d("__P__   call seekTo position = $position    playWhenReady = ${mPlayer?.playWhenReady}")
-
-        if (processSeeking) {
-            return
-        }
-
-        processSeeking = true
-        val doPlay = mPlayer?.playWhenReady
-        //mPlayer?.stop()
-        clearProgressTimer()
-
-        currentMediaPosition = position
-        currentSegmentStart = position
-        currentSegmentTimePlayed = 0L
-        setMediaSeek(doPlay ?: false)
-    }
-
-    override fun currentPosition(): Long {
-        //Timber.d("__P__   currentPosition = $currentMediaPosition")
-        return currentMediaPosition
-    }
-
-    override fun mediaDuration(): Long {
-        return duration
-    }
-
-    override fun releasePlayer() {
-        clearProgressTimer()
-        super.releasePlayer()
-    }
-
-    private fun clearProgressTimer() {
-        progressTimer?.cancel()
-        progressTimer = null
-    }
-
-    abstract fun setMediaSeek(doPlay: Boolean = false)
-
-    companion object {
-        const val REQUEST_TIMEOUT = 10L  // in seconds
-    }
-}
-
-class MacroscopPlayer(context: Context, callbacks: Callbacks? = null)
-    : NoDurationPlayer(context, callbacks) {
-    override fun prepareMedia(
-        mediaUrl: String?,
-        from: Long,
-        mediaDuration: Long,
-        seekMediaTo: Long,
-        doPlay: Boolean,
-        enableSound: Boolean
-    ) {
-        soundEnabled = enableSound
-        mediaUrl?.let { url ->
-            currentSegmentStart = seekMediaTo
-            currentMediaPosition = currentSegmentStart
-            currentSegmentTimePlayed = 0L
-            if (from == INVALID_POSITION || mediaDuration == INVALID_DURATION) {
-                fromUtc = INVALID_POSITION
-                duration = INVALID_DURATION
-            } else {
-                fromUtc = from * 1000
-                duration = mediaDuration * 1000
-            }
-            mUrl = url
-
-            setMediaSeek(doPlay, )
-        }
-    }
-
-    override fun setMediaSeek(doPlay: Boolean) {
-        Timber.d("__P__    call setMediaSeek")
-        launch(Dispatchers.IO) {
-            var requestUrl = mUrl
-            if (fromUtc != INVALID_POSITION) {
-                val startTime = Instant.ofEpochSecond((fromUtc + currentSegmentStart) / 1000).atOffset(ZoneOffset.UTC).format(
-                    DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss"))
-                requestUrl += "&starttime=${startTime}&mode=archive&isForward=true&speed=1&sound=off"
-            }
-            val request = Request.Builder()
-                .url(requestUrl)
-                .build()
-            try {
-                httpClient.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val p = mUrl.indexOf("?")
-                        if (p >= 0) {
-                            val r = response.body!!.string()
-                            val realHlsUrl = mUrl.substring(0, p) + "/" + r
-                            withContext(Dispatchers.Main) {
-                               super.prepareMedia(
-                                   mediaUrl = realHlsUrl,
-                                   from = INVALID_POSITION,
-                                   mediaDuration = INVALID_DURATION,
-                                   seekMediaTo = 0L,
-                                   doPlay = doPlay,
-                                   enableSound = soundEnabled
-                               )
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    this@MacroscopPlayer.callbacks?.onPlayerError(e)
-                }
-            }
-        }
-    }
-}
-
-class ForpostPlayer(context: Context, callbacks: Callbacks? = null)
-    : NoDurationPlayer(context, callbacks) {
-    override fun prepareMedia(
-        mediaUrl: String?,
-        from: Long,
-        mediaDuration: Long,
-        seekMediaTo: Long,
-        doPlay: Boolean,
-        enableSound: Boolean
-    ) {
-        soundEnabled = enableSound
-        mediaUrl?.let { url ->
-            currentSegmentStart = seekMediaTo
-            currentMediaPosition = currentSegmentStart
-            currentSegmentTimePlayed = 0L
-            if (from == INVALID_POSITION || mediaDuration == INVALID_DURATION) {
-                fromUtc = INVALID_POSITION
-                duration = INVALID_DURATION
-            } else {
-                fromUtc = from * 1000
-                duration = mediaDuration * 1000
-            }
-            mUrl = url
-
-            setMediaSeek(doPlay)
-        }
-    }
-
-    override fun setMediaSeek(doPlay: Boolean) {
-        Timber.d("__P__    call setMediaSeek")
-        launch(Dispatchers.IO) {
-            val bodyBuilder = FormBody.Builder()
-            mUrl.toHttpUrlOrNull()?.let { forpostUrl ->
-                for (i in 0 until forpostUrl.querySize) {
-                    bodyBuilder.add(forpostUrl.queryParameterName(i), forpostUrl.queryParameterValue(i) ?: "")
-                }
-                if (fromUtc != INVALID_POSITION) {
-                    bodyBuilder.add("TS", ((fromUtc + currentSegmentStart) / 1000).toString())
-                    bodyBuilder.add("TZ", Instant.now().atZone(ZoneId.of(DataModule.serverTz)).offset.totalSeconds.toString())
-                }
-                val request = Request.Builder()
-                    .url(forpostUrl.toString().split("?", limit = 1)[0])
-                    .post(bodyBuilder.build())
-                    .build()
-
-                try {
-                    httpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val json = JSONObject(response.body!!.string())
-                            val realHlsUrl = json.optString("URL", "")
-                            withContext(Dispatchers.Main) {
-                                super.prepareMedia(
-                                    mediaUrl = realHlsUrl,
-                                    from = INVALID_POSITION,
-                                    mediaDuration = INVALID_DURATION,
-                                    seekMediaTo = 0L,
-                                    doPlay = doPlay,
-                                    enableSound = soundEnabled
-                                )
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        this@ForpostPlayer.callbacks?.onPlayerError(e)
-                    }
-                }
             }
         }
     }

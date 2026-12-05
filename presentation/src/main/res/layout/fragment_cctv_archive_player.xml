@@ -93,7 +93,7 @@
                         app:aspectRatio="16:9"
                         android:background="@drawable/background_radius_video_clip">
 
-                        <com.sesameware.smartyard_oem.ui.main.address.cctv_video.ZoomLayout
+                        <com.sesameware.smartyard_oem.ui.main.address.cctv_video.TouchInterceptorZoomLayout
                             android:id="@+id/zlArchive"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent">
@@ -107,7 +107,7 @@
                                 app:player_layout_id="@layout/fragment_cctv_exoplayer"
                                 app:resize_mode="fixed_height" />
 
-                        </com.sesameware.smartyard_oem.ui.main.address.cctv_video.ZoomLayout>
+                        </com.sesameware.smartyard_oem.ui.main.address.cctv_video.TouchInterceptorZoomLayout>
 
                         <include layout="@layout/stub_video" />
 
@@ -162,7 +162,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="top|end"
-                            android:layout_margin="8dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_marginTop="16dp"
                             android:src="@drawable/selector_fullscreen" />
 
                         <com.sesameware.smartyard_oem.ui.main.IconCardButton
@@ -170,7 +171,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="top|start"
-                            android:layout_margin="8dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginTop="16dp"
                             android:src="@drawable/selector_mute"
                             android:visibility="gone"
                             tools:visibility="visible" />
@@ -189,6 +191,18 @@
                             app:sliderHeight="35.31dp"
                             app:trimMode="true"
                             app:trimThumbDrawable="@drawable/ic_cctv_thumb_trim" />
+                        <TextView
+                            android:id="@+id/tvFullscreenTitle"
+                            style="@style/PlayerFullscreenTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="top|center"
+                            android:layout_marginStart="64dp"
+                            android:layout_marginTop="16dp"
+                            android:layout_marginEnd="64dp"
+                            android:visibility="gone"
+                            tools:visibility="visible"
+                            tools:text="Видео от 30.11.26" />
                     </com.sesameware.smartyard_oem.ui.main.FixedAspectRatioFrameLayout>
 
                     <androidx.constraintlayout.widget.ConstraintLayout

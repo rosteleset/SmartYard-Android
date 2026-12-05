@@ -108,6 +108,8 @@
     <string name="input_address_title">Введите адрес</string>
     <string name="input_address_ok">Проверить доступные услуги</string>
     <string name="input_address_text_qr">У меня есть QR-код</string>
+    <string name="input_address_dialog_yes">Да</string>
+    <string name="input_address_dialog_no">Нет</string>
 
     <!-- Подтверждение адреса -->
     <string name="address_verification_title">Подтверждение адреса</string>
@@ -243,6 +245,8 @@
     <string name="add_widget">Add widget</string>
     <string name="error_map_permission">Невозможно запустить карту без нужных разрешений</string>
     <string name="address_choose_camera_title">Выберите камеру</string>
+    <string name="cctv_terminal_error_ssl">Ошибка SSL/TLS-сертификата</string>
+    <string name="cctv_terminal_error_unavailable">Камера недоступна</string>
     <string name="cctv_detail_tab_online">Онлайн</string>
     <string name="cctv_detail_tab_archive">Архив</string>
     <string name="cctv_detail_tab_archive_is_missing">Архив отсутствует</string>
@@ -271,6 +275,15 @@
     <string name="city_camera_events">Происшествия</string>
     <string name="city_camera_events_count">Происшествия (%d)</string>
     <string name="city_camera_request_record">Запросить запись</string>
+    <string name="parking_card_free">Свободно %1$d из %2$d</string>
+    <string name="parking_updated_today">обновлено в %1$s</string>
+    <string name="parking_updated_date">обновлено %1$s в %2$s</string>
+    <string name="parking_old_warning">данные могут быть неактуальны</string>
+    <string name="parking_route">Построить маршрут</string>
+    <string name="parking_refresh">Обновить</string>
+    <string name="parking_unavailable">Данные о парковке сейчас недоступны</string>
+    <string name="parking_area_free">%1$s — свободно %2$d из %3$d</string>
+    <string name="parking_back">Назад</string>
     <string name="city_camera_send_request">Отправить запрос</string>
     <string name="city_camera_scroll_up">Наверх</string>
     <string name="city_camera_load_more">+ Загрузить ещё(%d)</string>
@@ -557,6 +570,7 @@
     <string name="tracked_events_delete_confirm_message">Вы действительно хотите прекратить отслеживание события «%1$s»?</string>
     <string name="tracked_events_delete_confirm_positive">Удалить</string>
     <string name="tracked_events_delete_confirm_negative">Отмена</string>
+    <string name="tracked_events_edit_comment_title">Изменить комментарий</string>
     <string name="event_log_track_group">Отслеживать группу</string>
     <string name="event_log_track_face_new_group">Отслеживать лицо (создать группу)</string>
     <string name="event_log_enter_group_name">Введите название группы</string>

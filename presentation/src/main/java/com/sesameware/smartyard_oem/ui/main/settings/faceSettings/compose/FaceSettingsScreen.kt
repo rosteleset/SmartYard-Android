@@ -572,13 +572,14 @@ fun InputDialog(
     hint: String,
     initialValue: String = "",
     isTracked: Boolean? = null,
+    allowEmpty: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String, Boolean) -> Unit
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var text by remember { mutableStateOf(initialValue) }
     var checked by remember { mutableStateOf(isTracked ?: false) }
-    val isValid = text.isNotBlank()
+    val isValid = allowEmpty || text.isNotBlank()
     Dialog(
         onDismissRequest = onDismiss
     ) {

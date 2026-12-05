@@ -9,14 +9,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
-import com.sesameware.domain.model.response.CCTVDataTree
+import com.sesameware.domain.model.response.CCTVDataNode
 import com.sesameware.domain.model.response.CCTVRepresentationType
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.composable.CCTVTreeScreen
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
 
 class CCTVTreeFragment : Fragment() {
     private val mCCTVViewModel: CCTVViewModel by sharedStateViewModel()
-    private var groupData: CCTVDataTree? = null
+    private var groupData: CCTVDataNode? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -43,7 +43,7 @@ class CCTVTreeFragment : Fragment() {
         }
     }
 
-    private fun onGroupItemClick(group: CCTVDataTree) {
+    private fun onGroupItemClick(group: CCTVDataNode) {
         mCCTVViewModel.chosenIndex.value = null
         mCCTVViewModel.chosenCamera.value = null
         mCCTVViewModel.chooseGroup(group.groupId, group.groupName)
@@ -58,7 +58,7 @@ class CCTVTreeFragment : Fragment() {
         }
     }
 
-    private fun onCameraItemClick(index: Int, parent: CCTVDataTree) {
+    private fun onCameraItemClick(index: Int, parent: CCTVDataNode) {
         mCCTVViewModel.getCameraList(parent.cameras ?: listOf(), parent.type) {
             mCCTVViewModel.chooseCamera(index)
             val action =

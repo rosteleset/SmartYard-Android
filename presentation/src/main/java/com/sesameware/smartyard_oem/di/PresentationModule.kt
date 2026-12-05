@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.sesameware.smartyard_oem.GlobalDataSource
 import com.sesameware.smartyard_oem.ui.call.IncomingCallActivityViewModel
 import com.sesameware.smartyard_oem.ui.common.AppealFormViewModel
-import com.sesameware.smartyard_oem.ui.common.player.CCTVStreamPlayerManager
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerManager
 import com.sesameware.smartyard_oem.ui.launcher.LauncherViewModel
 import com.sesameware.smartyard_oem.ui.main.MainActivityViewModel
 import com.sesameware.smartyard_oem.ui.main.address.AddressViewModel
@@ -16,6 +16,7 @@ import com.sesameware.smartyard_oem.ui.main.address.auth.restoreAccess.codeSmsRe
 import com.sesameware.smartyard_oem.ui.main.address.availableServices.AvailableServicesViewModel
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.CCTVArchivePlayerViewModel
 import com.sesameware.smartyard_oem.ui.main.address.cctv_video.CCTVViewModel
+import com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail.arhive.CCTVArchiveTabCalendarViewModel
 import com.sesameware.smartyard_oem.ui.main.address.event_log.EventLogViewModel
 import com.sesameware.smartyard_oem.ui.main.address.inputAddress.InputAddressViewModel
 import com.sesameware.smartyard_oem.ui.main.address.noNetwork.NoNetworkViewModel
@@ -26,6 +27,7 @@ import com.sesameware.smartyard_oem.ui.main.address.workSoon.office.WorkSoonOffi
 import com.sesameware.smartyard_oem.ui.main.burger.BurgerViewModel
 import com.sesameware.smartyard_oem.ui.main.burger.CallToSupportFragment
 import com.sesameware.smartyard_oem.ui.main.burger.cityCameras.CityCamerasViewModel
+import com.sesameware.smartyard_oem.ui.main.burger.cityCameras.parking.ParkingViewModel
 import com.sesameware.smartyard_oem.ui.main.chat.ChatViewModel
 import com.sesameware.smartyard_oem.ui.main.notification.NotificationViewModel
 import com.sesameware.smartyard_oem.ui.main.pay.PayAddressViewModel
@@ -44,6 +46,7 @@ import com.sesameware.smartyard_oem.ui.reg.outgoing_call.OutgoingCallViewModel
 import com.sesameware.smartyard_oem.ui.reg.providers.ProvidersViewModel
 import com.sesameware.smartyard_oem.ui.reg.sms.SmsRegViewModel
 import com.sesameware.smartyard_oem.ui.reg.tel.NumberRegViewModel
+import org.koin.android.ext.koin.androidApplication
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -78,19 +81,21 @@ object PresentationModule {
         viewModel { MainActivityViewModel(get(), get(), get(), get()) }
         viewModel { ChatViewModel(get()) }
         viewModel { SettingsViewModel(get(), get(), get()) }
-        viewModel { AddressViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
-        viewModel { EventLogViewModel(get(), get()) }
+        viewModel { AddressViewModel(get(), get(), get(), get(), get(), get(), get(), get(), androidApplication()) }
+        viewModel { EventLogViewModel(get(), get(), get()) }
         viewModel { FaceSettingsViewModel(get(), get(), get()) }
-        viewModel { (handle: SavedStateHandle) -> CCTVViewModel(handle, get(), get()) }
+        viewModel { (handle: SavedStateHandle) -> CCTVViewModel(handle, get(), get(), androidApplication()) }
         viewModel { (handle: SavedStateHandle) -> CityCamerasViewModel(handle, get(), get(), get(), get()) }
+        viewModel { (cameraId: Int) -> ParkingViewModel(cameraId, get()) }
         viewModel { BurgerViewModel(get(), get(), get(), get(), get()) }
         viewModel { CCTVArchivePlayerViewModel(get()) }
         viewModel { PayAddressViewModel(get()) }
         viewModel { PayBottomSheetDialogViewModel(get()) }
         viewModel { PayWebViewViewModel(get()) }
+        viewModel { CCTVArchiveTabCalendarViewModel(get()) }
         viewModel { TrackedEventsViewModel(get()) }
         factory { CallToSupportFragment() }
-        factory { CCTVStreamPlayerManager(get(), get(), get(), get(), get()) }
+        factory { CCTVPlayerManager(get(), get(), get(), get(), get(), get(), get()) }
         single { GlobalDataSource() }
     }
 }

@@ -7,6 +7,7 @@
     tools:context=".ui.main.address.cctv_video.CCTVDetailFragment">
 
     <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/detailContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
@@ -87,22 +88,32 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/tvTitleSub">
 
-            <com.sesameware.smartyard_oem.ui.main.address.cctv_video.DisableScrollViewPager
-                android:id="@+id/viewPager"
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tabLayout"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <com.google.android.material.tabs.TabLayout
-                    android:id="@+id/tabLayout"
-                    android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:tabIndicatorColor="@color/brand"
+                app:tabSelectedTextColor="@color/accent"
+                app:tabTextAppearance="@style/TabTextAppearance"
+                app:tabTextColor="@color/no_accent">
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top"
-                    app:tabIndicatorColor="@color/brand"
-                    app:tabSelectedTextColor="@color/accent"
-                    app:tabTextAppearance="@style/TabTextAppearance"
-                    app:tabTextColor="@color/no_accent" />
+                    android:text="@string/cctv_detail_tab_online" />
+                <com.google.android.material.tabs.TabItem
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/cctv_detail_tab_archive" />
+            </com.google.android.material.tabs.TabLayout>
 
-            </com.sesameware.smartyard_oem.ui.main.address.cctv_video.DisableScrollViewPager>
+            <androidx.fragment.app.FragmentContainerView
+                android:id="@+id/cctvDetailNavHost"
+                android:name="androidx.navigation.fragment.NavHostFragment"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                app:defaultNavHost="true"
+                app:navGraph="@navigation/cctv_detail" />
 
         </LinearLayout>
 

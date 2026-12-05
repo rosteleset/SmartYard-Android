@@ -1,5 +1,17 @@
 ## History of major changes
 
+### Version 1.0.129
+
+* More reliable camera playback: faster connection, smoother switching to backup streams, and better recovery after connection issues.
+* Faster camera previews: reduced loading times and flickering.
+* Improved camera browsing: updated carousels, page indicators, and fullscreen camera titles.
+* More stable video archive: fixed crashes when rewinding recordings.
+* New parking features: view available spaces, open parking details, and get directions.
+* Smarter address entry: easier address selection and more accurate camera matching.
+* SMS registration fallback when enabled by your service provider.
+* Editable comments for tracked events.
+* Interface improvements: better dark-mode contrast, clearer navigation labels, and fixes for fullscreen video layouts.
+
 ### Version 1.0.123
 
 * Offline Mode & Caching: Added local DB caching and offline UI for addresses and doors when offline.

@@ -108,6 +108,8 @@
     <string name="input_address_title">Enter the address</string>
     <string name="input_address_ok">Check available services</string>
     <string name="input_address_text_qr">I have a QR code</string>
+    <string name="input_address_dialog_yes">Yes</string>
+    <string name="input_address_dialog_no">No</string>
 
     <!-- Потверждение адреса -->
     <string name="address_verification_title">Address confirmation</string>
@@ -243,6 +245,8 @@
     <string name="add_widget">Add widget</string>
     <string name="error_map_permission">Unable to launch the map without necessary permissions</string>
     <string name="address_choose_camera_title">Choose camera</string>
+    <string name="cctv_terminal_error_ssl">SSL/TLS certificate error</string>
+    <string name="cctv_terminal_error_unavailable">Camera unavailable</string>
     <string name="cctv_detail_tab_online">Online</string>
     <string name="cctv_detail_tab_archive">Archive</string>
     <string name="cctv_detail_tab_archive_is_missing">Archive is missing</string>
@@ -270,6 +274,15 @@
     <string name="city_camera_events">Incidents</string>
     <string name="city_camera_events_count">Incidents (%d)</string>
     <string name="city_camera_request_record">Request recording</string>
+    <string name="parking_card_free">%1$d of %2$d spaces free</string>
+    <string name="parking_updated_today">updated at %1$s</string>
+    <string name="parking_updated_date">updated %1$s at %2$s</string>
+    <string name="parking_old_warning">data may be out of date</string>
+    <string name="parking_route">Get directions</string>
+    <string name="parking_refresh">Refresh</string>
+    <string name="parking_unavailable">Parking data is not available right now</string>
+    <string name="parking_area_free">%1$s — %2$d of %3$d free</string>
+    <string name="parking_back">Back</string>
     <string name="city_camera_send_request">Send request</string>
     <string name="city_camera_scroll_up">Scroll up</string>
     <string name="city_camera_load_more">+ Load more (%d)</string>
@@ -554,6 +567,7 @@
     <string name="tracked_events_delete_confirm_message">Are you sure you want to stop tracking the event \"%1$s\"?</string>
     <string name="tracked_events_delete_confirm_positive">Delete</string>
     <string name="tracked_events_delete_confirm_negative">Cancel</string>
+    <string name="tracked_events_edit_comment_title">Edit comment</string>
     <string name="event_log_track_group">Track group</string>
     <string name="event_log_track_face_new_group">Track face (create a group)</string>
     <string name="event_log_enter_group_name">Enter group name</string>

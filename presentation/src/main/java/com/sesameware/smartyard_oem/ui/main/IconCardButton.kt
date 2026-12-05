@@ -5,7 +5,6 @@ import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.AppCompatImageView
@@ -24,10 +23,30 @@ class IconCardButton @JvmOverloads constructor(
     private val imageView: AppCompatImageView = AppCompatImageView(context)
 
     init {
-        cardElevation = 0f
-        maxCardElevation = 0f
-        radius = dpToPx(50f)
-        setCardBackgroundColor("#66000000".toColorInt())
+        context.withStyledAttributes(attrs, R.styleable.IconCardButton, defStyleAttr, 0) {
+            if (!hasValue(R.styleable.IconCardButton_cardBackgroundColor)) {
+                setCardBackgroundColor("#66000000".toColorInt())
+            }
+            if (!hasValue(R.styleable.IconCardButton_cardCornerRadius)) {
+                radius = dpToPx(50f)
+            }
+            if (!hasValue(R.styleable.IconCardButton_cardElevation)) {
+                cardElevation = 0f
+                maxCardElevation = 0f
+            }
+
+            var iconResId = getResourceId(R.styleable.IconCardButton_android_src, 0)
+            if (iconResId == 0) {
+                iconResId = getResourceId(R.styleable.IconCardButton_srcCompat, 0)
+            }
+            if (iconResId != 0) {
+                setIconResource(iconResId)
+            } else {
+                val drawable = getDrawable(R.styleable.IconCardButton_android_src)
+                    ?: getDrawable(R.styleable.IconCardButton_srcCompat)
+                drawable?.let { setIcon(it) }
+            }
+        }
 
         isClickable = true
         isFocusable = true
@@ -55,22 +74,6 @@ class IconCardButton @JvmOverloads constructor(
             Gravity.CENTER
         )
         addView(imageView, params)
-
-        if (attrs != null) {
-            context.withStyledAttributes(attrs, R.styleable.IconCardButton, defStyleAttr, 0) {
-                var iconResId = getResourceId(R.styleable.IconCardButton_android_src, 0)
-                if (iconResId == 0) {
-                    iconResId = getResourceId(R.styleable.IconCardButton_srcCompat, 0)
-                }
-                if (iconResId != 0) {
-                    setIconResource(iconResId)
-                } else {
-                    val drawable = getDrawable(R.styleable.IconCardButton_android_src)
-                        ?: getDrawable(R.styleable.IconCardButton_srcCompat)
-                    drawable?.let { setIcon(it) }
-                }
-            }
-        }
     }
 
     fun setIconResource(@DrawableRes resId: Int) {

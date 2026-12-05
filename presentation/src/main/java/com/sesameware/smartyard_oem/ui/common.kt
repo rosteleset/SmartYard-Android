@@ -23,6 +23,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff.Mode
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -83,6 +84,8 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraph
 import androidx.navigation.fragment.FragmentNavigator
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.karumi.dexter.Dexter
 import com.karumi.dexter.MultiplePermissionsReport
 import com.karumi.dexter.PermissionToken
@@ -110,6 +113,62 @@ import org.threeten.bp.ZoneOffset
 import org.threeten.bp.ZonedDateTime
 import timber.log.Timber
 import java.util.regex.PatternSyntaxException
+
+fun WebView.applyConfiguredTheme() {
+    val isDark = context.resources.getBoolean(R.bool.is_webview_dark)
+    val themeMode = if (isDark) "dark" else "light"
+
+    val settings = this.settings
+
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+        WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, isDark)
+    }
+
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK)) {
+        val forceDarkState = if (isDark) {
+            WebSettingsCompat.FORCE_DARK_ON
+        } else {
+            WebSettingsCompat.FORCE_DARK_OFF
+        }
+        WebSettingsCompat.setForceDark(settings, forceDarkState)
+    }
+
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.FORCE_DARK_STRATEGY)) {
+        WebSettingsCompat.setForceDarkStrategy(
+            settings,
+            WebSettingsCompat.DARK_STRATEGY_PREFER_WEB_THEME_OVER_USER_AGENT_DARKENING
+        )
+    }
+
+    injectSmartYardThemeScript(themeMode)
+}
+
+fun WebView.injectSmartYardThemeScript(themeMode: String) {
+    val js = """
+        (function() {
+            var theme = '$themeMode';
+            if (document.documentElement) {
+                document.documentElement.setAttribute('data-smartyard-theme', theme);
+                document.documentElement.style.colorScheme = theme;
+            }
+            window.SmartYardTheme = window.SmartYardTheme || {};
+            window.SmartYardTheme.current = theme;
+            window.SmartYardTheme.getTheme = function() { return '$themeMode'; };
+            
+            var detail = { theme: theme, isDark: theme === 'dark' };
+            var event;
+            if (typeof CustomEvent === 'function') {
+                event = new CustomEvent('smartyard:themeChanged', { detail: detail });
+            } else {
+                event = document.createEvent('CustomEvent');
+                event.initCustomEvent('smartyard:themeChanged', false, false, detail);
+            }
+            window.dispatchEvent(event);
+        })();
+    """.trimIndent()
+
+    evaluateJavascript(js, null)
+}
 
 fun showStandardAlert(context: Context, @StringRes msgResId: Int, callback: listenerEmpty? = null) {
     showStandardAlert(context, context.getString(msgResId), callback)
@@ -507,6 +566,33 @@ fun createIconWithText(
     return BitmapDrawable(context.resources, bitmap)
 }
 
+// Marker of the map circle drawables (circle of radius 15 centred at 33,29 in a 66x66 viewport)
+// with a short label in the middle of the circle instead of an icon
+fun createCircleMarkerWithLabel(
+    context: Context,
+    @DrawableRes bgRes: Int,
+    label: String
+): Drawable {
+    val bg = ContextCompat.getDrawable(context, bgRes) as Drawable
+    val bitmap = createBitmap(bg.intrinsicWidth, bg.intrinsicHeight)
+    val canvas = Canvas(bitmap)
+    bg.setBounds(0, 0, canvas.width, canvas.height)
+    bg.draw(canvas)
+
+    val unit = canvas.height / 66f
+    val textPaint = Paint().apply {
+        color = ResourcesCompat.getColor(context.resources, R.color.on_filled, null)
+        isAntiAlias = true
+        typeface = Typeface.DEFAULT_BOLD
+        textSize = (if (label.length > 2) 11f else 13f) * unit
+        textAlign = Paint.Align.CENTER
+    }
+    val baseline = 29f * unit - (textPaint.ascent() + textPaint.descent()) / 2
+    canvas.drawText(label, 33f * unit, baseline, textPaint)
+
+    return BitmapDrawable(context.resources, bitmap)
+}
+
 @Suppress("NOTHING_TO_INLINE")
 private inline fun <T : Enum<T>> T.toInt(): Int = this.ordinal
 
@@ -692,6 +778,47 @@ private fun getWebColorString(@ColorRes id: Int, context: Context): String {
     return color[0] + color.substring(3..8) + color.substring(1..2)
 }
 
+fun Context.prepareNotificationHtml(html: String): String {
+    val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val themeMode = if (isNight) "dark" else "light"
+
+    val brand = getWebColorString(R.color.brand, this)
+    val lightBg = getWebColorString(R.color.light_background, this)
+    val shadedBg = getWebColorString(R.color.shaded_background, this)
+    val accent = getWebColorString(R.color.accent, this)
+    val noAccent = getWebColorString(R.color.no_accent, this)
+
+    val styleInject = """
+        <style id="android-injected-theme">
+            :root {
+                --brand: $brand !important;
+                --light-background: $lightBg !important;
+                --shaded-background: $shadedBg !important;
+                --accent: $accent !important;
+                --no-accent: $noAccent !important;
+            }
+            html, body {
+                background-color: $shadedBg !important;
+            }
+        </style>
+    """.trimIndent()
+
+    var processed = html
+    if (processed.contains("data-smartyard-theme", ignoreCase = true)) {
+        processed = processed.replace(Regex("(?i)data-smartyard-theme=\"[^\"]*\""), "data-smartyard-theme=\"$themeMode\"")
+    } else if (processed.contains("<html", ignoreCase = true)) {
+        processed = processed.replaceFirst(Regex("(?i)<html([^>]*)>"), "<html data-smartyard-theme=\"$themeMode\"$1>")
+    }
+
+    processed = if (processed.contains("<head>", ignoreCase = true)) {
+        processed.replaceFirst(Regex("(?i)<head>"), "<head>$styleInject")
+    } else {
+        "$styleInject$processed"
+    }
+
+    return processed
+}
+
 fun WebView.injectColorScheme() {
     val prefix = "javascript:document.documentElement.style.setProperty"
     val js =
@@ -802,11 +929,17 @@ fun SwipeRefreshLayout.applyStatusBarInset() {
     }
 }
 
+private class BottomNavInsetState(
+    val initialMarginBottom: Int,
+    val layoutListener: ViewTreeObserver.OnGlobalLayoutListener?,
+    val attachListener: View.OnAttachStateChangeListener?
+)
+
 fun View.applyBottomNavInsetsToMargin() {
-    if (getTag(R.id.bottom_nav_inset_tag) == true) return
-    setTag(R.id.bottom_nav_inset_tag, true)
+    if (getTag(R.id.bottom_nav_inset_tag) != null) return
 
     val initialMarginBottom = marginBottom
+
     ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
         val types = WindowInsetsCompat.Type.navigationBars()
         val bottomInset = windowInsets.getInsets(types).bottom
@@ -817,30 +950,81 @@ fun View.applyBottomNavInsetsToMargin() {
         (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let { layoutParams ->
             if (layoutParams.bottomMargin != targetMargin) {
                 layoutParams.updateMargins(bottom = targetMargin)
-                view.layoutParams = layoutParams // Не забываем применить!
+                view.layoutParams = layoutParams
             }
         } ?: Timber.d("debug_dmm $view layout params is not instance of ViewGroup.MarginLayoutParams")
 
         windowInsets
     }
 
+    var layoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
+    var attachListener: View.OnAttachStateChangeListener? = null
+
     (context as? BottomNavProvider)?.let { provider ->
-        val layoutListener = object : ViewTreeObserver.OnGlobalLayoutListener {
+        layoutListener = object : ViewTreeObserver.OnGlobalLayoutListener {
             private var lastHeight = -1
             override fun onGlobalLayout() {
                 val currentHeight = provider.getBottomNavHeight()
-                if (currentHeight > 0 && currentHeight != lastHeight) {
+                if (currentHeight != lastHeight) {
                     lastHeight = currentHeight
                     ViewCompat.requestApplyInsets(this@applyBottomNavInsetsToMargin)
                 }
             }
         }
-        if (isAttachedToWindow) viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
-        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) = v.viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
-            override fun onViewDetachedFromWindow(v: View) = v.viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
-        })
+
+        attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                layoutListener?.let { v.viewTreeObserver.addOnGlobalLayoutListener(it) }
+                ViewCompat.requestApplyInsets(v)
+            }
+
+            override fun onViewDetachedFromWindow(v: View) {
+                layoutListener?.let { v.viewTreeObserver.removeOnGlobalLayoutListener(it) }
+            }
+        }
+
+        if (isAttachedToWindow) {
+            viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+        }
+        addOnAttachStateChangeListener(attachListener)
     }
+
+    setTag(
+        R.id.bottom_nav_inset_tag,
+        BottomNavInsetState(
+            initialMarginBottom = initialMarginBottom,
+            layoutListener = layoutListener,
+            attachListener = attachListener
+        )
+    )
+
+    ViewCompat.requestApplyInsets(this)
+}
+
+fun View.removeBottomNavInsetsFromMargin(resetMarginToInitial: Boolean = true) {
+    val state = getTag(R.id.bottom_nav_inset_tag) as? BottomNavInsetState ?: return
+
+    ViewCompat.setOnApplyWindowInsetsListener(this, null)
+
+    state.attachListener?.let { removeOnAttachStateChangeListener(it) }
+    state.layoutListener?.let {
+        if (viewTreeObserver.isAlive) {
+            viewTreeObserver.removeOnGlobalLayoutListener(it)
+        }
+    }
+
+    if (resetMarginToInitial) {
+        (layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+            if (params.bottomMargin != state.initialMarginBottom) {
+                params.updateMargins(bottom = state.initialMarginBottom)
+                layoutParams = params
+            }
+        }
+    }
+
+    setTag(R.id.bottom_nav_inset_tag, null)
+
+    ViewCompat.requestApplyInsets(this)
 }
 
 fun View.applyBottomNavInsetsToPadding() {

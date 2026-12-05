@@ -14,18 +14,21 @@ import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentOfficeBinding
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
 import com.sesameware.smartyard_oem.ui.main.MainActivity
-import com.sesameware.smartyard_oem.ui.main.address.addressVerification.courier.CourierFragment
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.java.KoinJavaComponent.injectOrNull
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.io.File
+import kotlin.getValue
+import kotlin.jvm.java
 
 class OfficeFragment : Fragment() {
     private var _binding: FragmentOfficeBinding? = null
     private val binding get() = _binding!!
+    private val delegate: OfficeDelegate? by injectOrNull(OfficeDelegate::class.java)
 
     private val viewModel by viewModel<OfficeViewModel>()
     private var address = ""
@@ -44,12 +47,15 @@ class OfficeFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         initMap()
         arguments?.let {
-            address = it.getString(CourierFragment.ADDRESS_FIELD, "")
+            address = it.getString(ADDRESS_FIELD, "")
         }
         binding.btnOk.setOnClickListener {
             viewModel.createIssue(address)
         }
         setupObserve()
+
+        delegate?.extendConfig(binding)
+        binding.btnOk.isEnabled = address.isNotBlank()
     }
 
     private fun setupObserve() {

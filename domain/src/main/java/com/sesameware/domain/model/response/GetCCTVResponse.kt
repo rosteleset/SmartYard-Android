@@ -10,12 +10,9 @@ import org.threeten.bp.ZoneId
 import org.threeten.bp.format.DateTimeFormatter
 
 typealias CCTVGetResponse = ApiResult<List<CCTVData>>
-typealias CCTVTreeResponse = ApiResult<CCTVDataTree>
-typealias CCTVCityCameraGetResponse = ApiResult<List<CCTVCityCameraData>>
+typealias CCTVTreeResponse = ApiResult<CCTVDataNode>
 typealias CCTVYoutubeResponse = ApiResult<List<CCTVYoutubeData>>
 typealias CCTVRangesResponse = ApiResult<List<RangeObject>>
-private val mPreviewFormatter = DateTimeFormatter.ofPattern("YYYY/MM/dd/HH/mm/ss")
-private val mPreviewFormatterMacroscop = DateTimeFormatter.ofPattern("dd.MM.yyyy%20HH:mm:ss")
 
 @Parcelize
 data class CCTVData(
@@ -25,123 +22,15 @@ data class CCTVData(
     @param:Json(name = "lon") val longitude: Double?,
     @param:Json(name = "token") val token: String,
     @param:Json(name = "url") val url: String,
-    @param:Json(name = "serverType") val _serverType: String? = MediaServerType.MEDIA_TYPE_FLUSSONIC,
-    @param:Json(name = "hasSound") val _hasSound: Boolean?
+    @param:Json(name = "serverType") val _serverType: String?,
+    @param:Json(name = "hasSound") val _hasSound: Boolean?,
+    @param:Json(name = "parking") val parking: ParkingSummary? = null, // present only for a Parking Camera
+    @Transient val previewCacheTimestamp: Long = System.currentTimeMillis()
 ) : Parcelable {
+    val serverType: MediaServerType get() = MediaServerType.from(_serverType)
+    val hasSound: Boolean get() = _hasSound ?: true
 
-    @IgnoredOnParcel
-    private val timestamp: Long = System.currentTimeMillis()
 
-    val previewCacheKey: String
-        get() = "$preview$timestamp"
-
-    val hls: String get() =
-        when (serverType) {
-            MediaServerType.NIMBLE -> "$url/playlist.m3u8?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP -> "$url&$token"
-            MediaServerType.FORPOST -> "$url&$token"
-            MediaServerType.SESAMEWARE,
-            MediaServerType.FLUSSONIC -> "$url/index.m3u8?token=$token"
-        }
-
-    val llhls: String get() =
-        when (serverType) {
-            MediaServerType.NIMBLE -> "$url/playlist.m3u8?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP -> "$url&$token"
-            MediaServerType.FORPOST -> "$url&$token"
-            MediaServerType.SESAMEWARE,
-            MediaServerType.FLUSSONIC -> "$url/llhls.m3u8?token=$token"
-        }
-
-    val preview: String get() =
-        when (serverType) {
-            MediaServerType.NIMBLE -> "$url/thumbnail.mp4?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP,
-            MediaServerType.FORPOST -> "$url&$token"
-            MediaServerType.SESAMEWARE,
-            MediaServerType.FLUSSONIC -> "$url/preview.mp4?token=$token"
-        }
-
-    fun getHlsAt(time: LocalDateTime, durationSeconds: Long, timeZone: String): String {
-        val zoned = time.atZone(ZoneId.of(timeZone))
-        val timeStamp = zoned.toEpochSecond()
-        return when (serverType) {
-            MediaServerType.NIMBLE -> "$url/playlist_dvr_range-$timeStamp-$durationSeconds.m3u8?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP -> "$url&$token"
-            MediaServerType.FORPOST -> "$url&$token"
-            MediaServerType.SESAMEWARE,
-            MediaServerType.FLUSSONIC -> "$url/index-$timeStamp-$durationSeconds.m3u8?token=$token"
-        }
-    }
-
-    fun getPreviewAt(time: LocalDateTime, timeZone: String): String {
-        val zoned = time.atZone(ZoneId.of(timeZone)).withZoneSameInstant(ZoneId.of("UTC"))
-        val ts = zoned.toEpochSecond()
-        val tz = Instant.now().atZone(ZoneId.of(timeZone)).offset.totalSeconds
-        return when (serverType) {
-            MediaServerType.NIMBLE -> "$url/dvr_thumbnail_${zoned.format(mPreviewFormatter)}.mp4?wmsAuthSign=$token"
-            MediaServerType.MACROSCOP -> "${url.replace("/hls?", "/site?")}&$token&starttime=${zoned.format(mPreviewFormatterMacroscop)}&resolutionx=480&resolutiony=270&streamtype=mainvideo&withcontenttype=true&mode=archive"
-            MediaServerType.FORPOST -> "$url&$token&TS=$ts&TZ=$tz"
-            MediaServerType.SESAMEWARE,
-            MediaServerType.FLUSSONIC -> "$url/${zoned.format(mPreviewFormatter)}-preview.mp4?token=$token"
-        }
-    }
-
-    val serverType: MediaServerType
-        get() {
-            return when (_serverType) {
-                MediaServerType.MEDIA_TYPE_NIMBLE -> MediaServerType.NIMBLE
-                MediaServerType.MEDIA_TYPE_MACROSCOP -> MediaServerType.MACROSCOP
-                MediaServerType.MEDIA_TYPE_FORPOST -> MediaServerType.FORPOST
-                MediaServerType.MEDIA_TYPE_SESAMEWARE -> MediaServerType.SESAMEWARE
-                else -> MediaServerType.FLUSSONIC
-            }
-        }
-
-    val hasSound: Boolean
-        get() = _hasSound ?: true
-}
-
-@Parcelize
-data class CCTVCityCameraData(
-    @param:Json(name = "id") val id: Int,
-    @param:Json(name = "name") val name: String,
-    @param:Json(name = "lat") val latitude: Double?,
-    @param:Json(name = "lon") val longitude: Double?,
-    @param:Json(name = "url") val url: String,
-    @param:Json(name = "token") val token: String,
-    @param:Json(name = "serverType") val _serverType: String? = MediaServerType.MEDIA_TYPE_FLUSSONIC,
-    @param:Json(name = "hasSound") val _hasSound: Boolean?
-) : Parcelable {
-    val hls: String get() = when (serverType) {
-        MediaServerType.NIMBLE -> "$url/playlist.m3u8?wmsAuthSign=$token"
-        MediaServerType.MACROSCOP -> "$url&$token"
-        MediaServerType.FORPOST -> "$url&$token"
-        MediaServerType.SESAMEWARE,
-        MediaServerType.FLUSSONIC -> "$url/index.m3u8?token=$token"
-    }
-
-    val llhls: String get() = when (serverType) {
-        MediaServerType.NIMBLE -> "$url/playlist.m3u8?wmsAuthSign=$token"
-        MediaServerType.MACROSCOP -> "$url&$token"
-        MediaServerType.FORPOST -> "$url&$token"
-        MediaServerType.SESAMEWARE,
-        MediaServerType.FLUSSONIC -> "$url/llhls.m3u8?token=$token"
-    }
-
-    val serverType: MediaServerType
-        get() {
-            return when (_serverType) {
-                MediaServerType.MEDIA_TYPE_NIMBLE -> MediaServerType.NIMBLE
-                MediaServerType.MEDIA_TYPE_MACROSCOP -> MediaServerType.MACROSCOP
-                MediaServerType.MEDIA_TYPE_FORPOST -> MediaServerType.FORPOST
-                MediaServerType.MEDIA_TYPE_SESAMEWARE -> MediaServerType.SESAMEWARE
-                else -> MediaServerType.FLUSSONIC
-            }
-        }
-
-    val hasSound: Boolean
-        get() = _hasSound ?: true
 }
 
 @Parcelize
@@ -156,49 +45,41 @@ data class CCTVYoutubeData(
     @param:Json(name = "url") val url: String
 ) : Parcelable
 
-enum class MediaServerType {
-    FLUSSONIC,
-    NIMBLE,
-    MACROSCOP,
-    FORPOST,
-    SESAMEWARE;
+enum class MediaServerType(val value: String) {
+    SESAMEWARE("sesameware"),
+    FLUSSONIC("flussonic"),
+    NIMBLE("nimble"),
+    MACROSCOP("macroscop"),
+    FORPOST("forpost");
 
     companion object {
-        const val MEDIA_TYPE_FLUSSONIC = "flussonic"
-        const val MEDIA_TYPE_NIMBLE = "nimble"
-        const val MEDIA_TYPE_MACROSCOP = "macroscop"
-        const val MEDIA_TYPE_FORPOST = "forpost"
-        const val MEDIA_TYPE_SESAMEWARE = "sesameware"
+        fun from(value: String?): MediaServerType =
+            MediaServerType.entries.find { it.value == value } ?: SESAMEWARE
     }
 }
 
 @Parcelize
-data class CCTVDataTree(
+data class CCTVDataNode(
     @param:Json(name = "groupId") val groupId: Int = DEFAULT_GROUP_ID,
     @param:Json(name = "groupName") val groupName: String?,
-    @param:Json(name = "type") val _type: String? = CCTVRepresentationType.TYPE_MAP,
-    @param:Json(name = "childGroups") val childGroups: List<CCTVDataTree>?,
+    @param:Json(name = "type") val _type: String?,
+    @param:Json(name = "childGroups") val childGroups: List<CCTVDataNode>?,
     @param:Json(name = "cameras") val cameras: List<CCTVData>?
 ) : Parcelable {
     val type: CCTVRepresentationType
-        get() {
-            return when (_type) {
-                CCTVRepresentationType.TYPE_LIST -> CCTVRepresentationType.LIST
-                else -> CCTVRepresentationType.MAP
-            }
-        }
+        get() = CCTVRepresentationType.from(_type)
 
     companion object {
         const val DEFAULT_GROUP_ID = -1
     }
 }
 
-enum class CCTVRepresentationType {
-    MAP,
-    LIST;
+enum class CCTVRepresentationType(val value: String) {
+    MAP("map"),
+    LIST("list");
 
     companion object {
-        const val TYPE_MAP = "map"
-        const val TYPE_LIST = "list"
+        fun from(value: String?): CCTVRepresentationType =
+            CCTVRepresentationType.entries.find { it.value == value } ?: MAP
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import com.sesameware.domain.model.response.TrackedEvent
 @Composable
 fun TrackedEventItem(
     event: TrackedEvent,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     Card(
@@ -49,6 +51,16 @@ fun TrackedEventItem(
                         fontSize = 14.sp,
                         color = Color.Gray,
                         modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+            // Face groups are edited on the face settings screen
+            if (event.eventType != Plog.EVENT_OPEN_BY_FACE) {
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = colorResource(id = R.color.brand)
                     )
                 }
             }

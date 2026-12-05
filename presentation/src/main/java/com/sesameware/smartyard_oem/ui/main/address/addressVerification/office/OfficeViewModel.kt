@@ -43,6 +43,8 @@ class OfficeViewModel(
     }
 
     fun createIssue(address: String) {
+        if (address.isBlank()) return
+
         if (DataModule.providerConfig.issuesVersion != "2") {
             createIssueV1(address)
         } else {

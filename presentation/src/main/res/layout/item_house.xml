@@ -89,14 +89,13 @@
                     app:cardBackgroundColor="#66000000"
                     app:cardCornerRadius="50dp">
 
-                    <com.rd.PageIndicatorView
+                    <com.sesameware.smartyard_oem.ui.SlidingWindowDotsView
                         android:id="@+id/pageIndicatorView"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:padding="8dp"
-                        app:piv_animationType="worm"
-                        app:piv_selectedColor="@color/on_filled"
-                        app:piv_unselectedColor="#66FFFFFF" />
+                        app:dotsSelectedColor="@color/on_filled"
+                        app:dotsUnselectedColor="#66FFFFFF" />
 
                 </androidx.cardview.widget.CardView>
 

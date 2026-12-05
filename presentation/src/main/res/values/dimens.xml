@@ -30,6 +30,8 @@ http://developer.android.com/guide/topics/appwidgets/index.html#CreatingLayout
     <dimen name="design_bottom_navigation_height" tools:override="true">60dp</dimen>
 
     <dimen name="cctv_detail_button_size">36dp</dimen>
+    <dimen name="cctv_online_button_size">36dp</dimen>
+    <dimen name="cctv_online_slider_spacing">8dp</dimen>
 
     <dimen name="surface_corner_radius">24dp</dimen>
     <dimen name="surface_corner_radius_compensation">-24dp</dimen>

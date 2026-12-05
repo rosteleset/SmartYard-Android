@@ -10,6 +10,7 @@
     <color name="shaded_background">#0A0A0A</color>
     <color name="dialog_background">#232325</color>
     <color name="on_filled">#FFFFFF</color>
+    <color name="on_flooded">@color/on_filled</color>
     <color name="accent">#E0E0E0</color>
     <color name="no_accent">#A0A0A0</color>
     <color name="positive">#6DC17D</color>
@@ -19,9 +20,16 @@
     <color name="disabled">#585C62</color>
     <color name="gray_button">@color/disabled</color>
 
+    <!-- Map -->
+    <color name="marker_parking">#2E9E4A</color>
+    <color name="marker_parking_old">#5F6670</color>
+
     <!-- Background gradient -->
 <!--    <color name="gradient_start">#283D55</color>-->
 <!--    <color name="gradient_end">#252525</color>-->
+
+    <!-- Map -->
+    <color name="marker_tint">@color/brand_pressed</color>
 
     <!-- Widget -->
     <color name="widget_background">#E6191919</color>
@@ -29,5 +37,8 @@
     <!-- BottomNavView -->
     <color name="bottom_nav_bg_solid">#E61B1B1B</color>
     <color name="bottom_nav_indicator">#264399FF</color> <!-- brand with 26 alpha -->
+
+    <!-- Misc -->
+    <color name="switch_bg">#888888</color>
 
 </resources>

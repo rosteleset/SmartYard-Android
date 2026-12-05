@@ -2,7 +2,6 @@ package com.sesameware.smartyard_oem.ui.main.address.cctv_video
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment.DIRECTORY_DOWNLOADS
 import android.os.Handler
@@ -10,75 +9,81 @@ import android.os.Looper
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.google.android.exoplayer2.Player
 import com.sesameware.data.DataModule
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.launch
-import org.threeten.bp.LocalDateTime
 import com.sesameware.domain.interactors.CCTVInteractor
 import com.sesameware.domain.model.response.CCTVData
-import com.sesameware.domain.utils.listenerGeneric
-import com.sesameware.lib.HashBitmap
+import com.sesameware.domain.model.response.MediaServerType
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
 import com.sesameware.lib.TimeInterval
 import com.sesameware.smartyard_oem.Event
 import com.sesameware.smartyard_oem.GenericViewModel
 import com.sesameware.smartyard_oem.clamp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import org.threeten.bp.LocalDateTime
+import org.threeten.bp.ZoneId
+import org.threeten.bp.ZonedDateTime
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
-import java.util.Timer
-import kotlin.concurrent.fixedRateTimer
 
 class CCTVArchivePlayerViewModel(
     private val cctvInteractor: CCTVInteractor
 ) : GenericViewModel() {
-    private var mPlaybackState: Int = -1
+
     private var videoLoaderVisibility = false
     val videoLoaderVisible = MutableLiveData<Event<Boolean>>()
     val playState = MutableLiveData(false)
     val playSpeed = MutableLiveData(1.0)
     val uiMode = MutableLiveData(UiMode.Play)
     val alertEvent = MutableLiveData<Event<Int>>()
-    val updateSeekTick = MutableLiveData<Event<Unit>>()
-    val restoreSeek = MutableLiveData<Event<Long>>()
-    private var progressTimer: Timer? = null
-
-    val changePlayerInterval = MutableLiveData<Event<PlayerIntervalChangeData>>()
+    val playbackState = MutableLiveData(ArchivePlaybackController.State())
+    val changePlayerInterval = MutableLiveData<PlayerIntervalChangeData>()
     val changeTrimInterval = MutableLiveData<Event<TrimmerIntervalChangeData>>()
     lateinit var mCurrentPlayerInterval: TimeInterval
     private var mCurrentSelection: TimeInterval? = null
     private val thumbDebounce = Debounce<Double>()
-    private val videoFragmentDebounce = Debounce<TimeInterval>()
-    private var thumbTask: Deferred<Unit?>? = null
 
     private var currentPositionInMs: Long = 0
 
-    val trimmerPreviewImage = MutableLiveData<Bitmap?>()
-    val playerMaskImages = MutableLiveData<Event<HashBitmap>>()
-    val trimmerMaskImages = MutableLiveData<Event<HashBitmap>>()
+    // URL адреса для Glide во Фрагменте
+    val playerMaskUrls = MutableLiveData<List<CCTVPreview>>()
+    val trimmerMaskUrls = MutableLiveData<List<CCTVPreview>>()
+    val trimmerPreviewUrl = MutableLiveData<CCTVPreview>()
+
     val shiftPickerPosition = MutableLiveData<Event<Long>>()
+    val positionRecyclerViewInterval = MutableLiveData(0)
 
-    val positionRecyclerViewInterval = MutableLiveData<Int>(0)
-
-    //доступные интервалы архива для выбранной камеры
     private var availableRanges = mutableListOf<AvailableRange>()
-
     private lateinit var chosenCamera: CCTVData
 
-    fun initialize(
-        camera: CCTVData,
-        initialThumb: Bitmap?
-    ) {
+    fun initialize(camera: CCTVData) {
         chosenCamera = camera
-        initialThumb?.run {
-            trimmerPreviewImage.postValue(this)
-            playerMaskImages.postValue(Event(getBitmapList(this)))
-            trimmerMaskImages.postValue(Event(getBitmapList(this)))
+        trimmerPreviewUrl.value = CCTVPreview(camera)
+    }
+
+    val requiresFreshHlsUrl: Boolean get() = cctvInteractor.playbackPolicy(chosenCamera) ==
+        com.sesameware.domain.model.response.CCTVPlaybackPolicy.FRESH_HLS_PER_ATTEMPT
+
+    val seekMode: ArchivePlaybackController.SeekMode
+        get() = when (chosenCamera.serverType) {
+            MediaServerType.MACROSCOP, MediaServerType.FORPOST -> ArchivePlaybackController.SeekMode.REOPEN_STREAM
+            else -> ArchivePlaybackController.SeekMode.LOCAL
         }
+
+    suspend fun resolveArchiveSource(fromMs: Long, durationSec: Long): String {
+        val url = cctvInteractor.getArchiveStreamUrl(chosenCamera, fromMs, durationSec, DataModule.serverTz)
+        currentCoroutineContext().ensureActive()
+        return url
+    }
+
+    fun onPlaybackState(state: ArchivePlaybackController.State) {
+        currentPositionInMs = state.positionMs
+        playbackState.value = state
+        if (playState.value != state.playing) playState.value = state.playing
+        showVideoLoader(state.loading)
     }
 
     private fun tryToDownload(context: Context) {
@@ -86,14 +91,14 @@ class CCTVArchivePlayerViewModel(
             val id = fragmentIdToDownload
             viewModelScope.withProgress {
                 id?.let {
-                    cctvInteractor.recDownload(it)?.let {
-                        downloadFile(it, context)
+                    cctvInteractor.recDownload(it)?.let { link ->
+                        downloadFile(link, context)
                     } ?: run {
                         alertEvent.postValue(Event(dialogPrepareVideo))
                     }
                 } ?: run {
-                    cctvInteractor.recPrepare(chosenCamera.id, from, to)?.let { id ->
-                        fragmentIdToDownload = id
+                    cctvInteractor.recPrepare(chosenCamera.id, from, to)?.let { prepId ->
+                        fragmentIdToDownload = prepId
                         alertEvent.postValue(Event(dialogPrepareVideo))
                     }
                 }
@@ -106,7 +111,7 @@ class CCTVArchivePlayerViewModel(
     }
 
     private fun downloadFile(link: String, context: Context) {
-        Timber.d("debug_dmm link: $link")
+        Timber.d("Downloading prepared CCTV recording")
         val fileName = Regex(pattern = "[^/]+\$").find(link)
         fileName?.value?.let { name ->
             viewModelScope.withProgress(context = Dispatchers.IO) {
@@ -126,12 +131,7 @@ class CCTVArchivePlayerViewModel(
                             Intent.EXTRA_STREAM,
                             Uri.parse(file.path)
                         )
-                        context.startActivity(
-                            Intent.createChooser(
-                                share,
-                                ""
-                            )
-                        )
+                        context.startActivity(Intent.createChooser(share, ""))
                     }
                 }
             }
@@ -149,18 +149,11 @@ class CCTVArchivePlayerViewModel(
 
     fun changeSpeed(offset: Double) {
         val value = (playSpeed.value ?: 1.0) * offset
-        playSpeed.postValue(value.clamp(0.125, 32.0))
-    }
-
-    fun restoreSeek() {
-        restoreSeek.postValue(Event(currentPositionInMs))
-    }
-
-    private fun normalSpeed() {
-        playSpeed.postValue(1.0)
+        playSpeed.value = value.clamp(0.25, 16.0)
     }
 
     fun showVideoLoader(visible: Boolean) {
+        if (videoLoaderVisibility == visible) return
         videoLoaderVisibility = visible
         if (uiMode.value == UiMode.Play) {
             videoLoaderVisible.postValue(Event(visible))
@@ -173,7 +166,6 @@ class CCTVArchivePlayerViewModel(
         stopVideoPlay()
         if (mode == UiMode.Trim && ::mCurrentPlayerInterval.isInitialized) {
             val centerTime = mCurrentPlayerInterval.from.plusSeconds(currentPositionInMs / 1000)
-            //val newInterval = mCurrentPlayerInterval.getTrimInterval(centerTime)
             val newInterval = getTrimInterval(centerTime)
             changeTrimmerInterval(newInterval, true)
         }
@@ -188,41 +180,7 @@ class CCTVArchivePlayerViewModel(
     }
 
     private fun play(boolean: Boolean) {
-        playState.postValue(boolean)
-        startListeningProgress(boolean)
-    }
-
-    fun changePlaybackState(playbackState: Int) {
-        if (playbackState != mPlaybackState) {
-            when (playbackState) {
-                Player.STATE_READY -> {
-                    showVideoLoader(false)
-                    startListeningProgress(playState.value ?: false)
-                }
-                Player.STATE_BUFFERING -> {
-                    showVideoLoader(true)
-                    //normalSpeed()
-                }
-                Player.STATE_ENDED -> {
-                    //игнорируем, так как обрабатывается в CCTVTimmerFragment
-                }
-                else -> {
-                    stopVideoPlay()
-                    showVideoLoader(false)
-                }
-            }
-        }
-        mPlaybackState = playbackState
-    }
-
-    private fun startListeningProgress(play: Boolean) {
-        if (play && progressTimer == null) {
-            progressTimer = fixedRateTimer("timer", false, 0, 400) {
-                updateSeekTick.postValue(Event(Unit))
-            }
-        } else if (!play) {
-            clearProgressTimer()
-        }
+        playState.value = boolean
     }
 
     fun positionItemRecyclerViewInterval(positionItem: Int) {
@@ -230,28 +188,24 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun changePlayerInterval(interval: TimeInterval) {
+        if (::mCurrentPlayerInterval.isInitialized && mCurrentPlayerInterval == interval) return
         mCurrentPlayerInterval = interval
-        startListeningProgress(false)
-        val hls = chosenCamera.getHlsAt(interval.from, interval.durationSeconds, DataModule.serverTz)
-        changePlayerInterval.postValue(Event(PlayerIntervalChangeData(interval, hls)))
-        videoFragmentDebounce.doBlocking(interval) {
-            downloadMaskImages(interval, false)
-            downloadThumbAt(0.0, interval)
-        }
+        currentPositionInMs = 0
+        playbackState.value = ArchivePlaybackController.State(playing = playState.value == true)
+        changePlayerInterval.value = PlayerIntervalChangeData(interval)
+
+        generateMaskUrls(interval, false)
+        downloadThumbAt(0.0, interval)
     }
+
     private fun changeTrimmerInterval(interval: TimeInterval, reset: Boolean) {
         changeTrimInterval.postValue(Event(TrimmerIntervalChangeData(interval, reset)))
-        videoFragmentDebounce.doBlocking(interval) {
-            downloadMaskImages(interval, true)
-            downloadThumbAt(0.0, interval)
-        }
+        generateMaskUrls(interval, true)
+        downloadThumbAt(0.0, interval)
     }
 
     private fun checkLimit(interval: TimeInterval): Boolean {
-        if (availableRanges.size == 0) {
-            return false
-        }
-
+        if (availableRanges.isEmpty()) return false
         return interval.from >= availableRanges[0].startDate && interval.to <= availableRanges.last().endDate
     }
 
@@ -265,75 +219,36 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun downloadThumbAt(per: Double, interval: TimeInterval) {
-        thumbDebounce.doBlocking(per) {
-            downloadThumbAtNow(it, interval)
+        thumbDebounce.doBlocking(per) { progress ->
+            val time = interval.getTimeAtProgress(progress)
+            val timestampMs = ZonedDateTime.of(time, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
+            trimmerPreviewUrl.postValue(CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz))
         }
     }
 
-    private fun downloadThumbAtNow(percent: Double, interval: TimeInterval) {
-        thumbTask?.cancel()
-        thumbTask = viewModelScope.async(Dispatchers.IO) {
-            val url = chosenCamera.getPreviewAt(interval.getTimeAtProgress(percent), DataModule.serverTz)
-            trimmerPreviewImage.postValue(downloadPreview(url) ?: Bitmap.createBitmap(0, 0, Bitmap.Config.ARGB_8888))
+    private fun generateMaskUrls(time: TimeInterval, trimMode: Boolean) {
+        val range = getThumbnailRange(time, 5)
+        val urls = range.map {
+            val timestampMs = ZonedDateTime.of(it, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
+            CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz)
         }
-    }
-
-    private fun getBitmapList(bitmap: Bitmap): HashBitmap {
-        val hash = HashBitmap()
-        (0 until 5).forEach {
-            hash[it] = bitmap
-        }
-        return hash
-    }
-
-    private fun downloadMaskImages(time: TimeInterval, trimMode: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val tasks = mutableListOf<Deferred<Unit>>()
-            val range = getThumbnailRange(time, 5)
-            val hash = HashBitmap()
-            range.forEachIndexed { index, it ->
-                val url = chosenCamera.getPreviewAt(it, DataModule.serverTz)
-                val task = viewModelScope.async(Dispatchers.IO) {
-                    hash[index] = downloadPreview(url)
-                }
-                tasks.add(task)
-            }
-            tasks.awaitAll().let {
-                if (trimMode) {
-                    trimmerMaskImages.postValue(Event(hash))
-                } else {
-                    playerMaskImages.postValue(Event(hash))
-                }
-            }
+        if (trimMode) {
+            trimmerMaskUrls.postValue(urls)
+        } else {
+            playerMaskUrls.postValue(urls)
         }
     }
 
     private fun getThumbnailRange(time: TimeInterval, num: Int): ArrayList<LocalDateTime> {
         val arr = arrayListOf<LocalDateTime>()
         (0 until num).forEach {
-            val new = time.getTimeAtProgress(it.toDouble() / num)
-            arr.add(new)
+            arr.add(time.getTimeAtProgress(it.toDouble() / num))
         }
         return arr
     }
 
-    private fun downloadPreview(url: String): Bitmap? {
-        return try {
-            CCTVViewModel.downloadPreview(url)
-        } catch (e: Throwable) {
-            handleError(e)
-            null
-        }
-    }
+    data class PlayerIntervalChangeData(val interval: TimeInterval)
 
-    fun handleError(e: Throwable) {
-        Timber.d("debug_dmm e: $e")
-    }
-
-    data class PlayerIntervalChangeData(
-        val interval: TimeInterval,
-        val hls: String
-    )
     data class TrimmerIntervalChangeData(
         val interval: TimeInterval,
         val reset: Boolean
@@ -344,46 +259,33 @@ class CCTVArchivePlayerViewModel(
         private val handler: Handler = Handler(Looper.getMainLooper())
         private var block: Boolean = false
         private var pending: Boolean = false
-        fun doBlocking(data: T, listenerGeneric: listenerGeneric<T>) {
+
+        fun doBlocking(data: T, listener: (T) -> Unit) {
             this.data = data
             if (!block) {
-                listenerGeneric(data)
-                scheduleTask(listenerGeneric)
+                listener(data)
+                scheduleTask(listener)
                 block = true
             } else {
                 pending = true
             }
         }
 
-        private fun scheduleTask(listenerGeneric: listenerGeneric<T>) {
-            handler.postDelayed(
-                {
-                    block = false
-                    if (pending) {
-                        pending = false
-                        data?.let { listenerGeneric(it) }
-                    }
-                },
-                500
-            )
+        private fun scheduleTask(listener: (T) -> Unit) {
+            handler.postDelayed({
+                block = false
+                if (pending) {
+                    pending = false
+                    data?.let { listener(it) }
+                }
+            }, 500)
         }
     }
 
-    private fun clearProgressTimer() {
-        progressTimer?.cancel()
-        progressTimer = null
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        clearProgressTimer()
-    }
-
     fun saveCurrentSelection(timeInterval: TimeInterval) {
-        Timber.d("debug_dmm setSelect")
         mCurrentSelection = timeInterval
     }
-    
+
     fun setAvailableRanges(ranges: List<AvailableRange>) {
         availableRanges = ranges.toMutableList()
     }
@@ -391,7 +293,7 @@ class CCTVArchivePlayerViewModel(
     private fun getTrimInterval(centerTime: LocalDateTime): TimeInterval {
         var newFrom = centerTime.plusSeconds(-TimeInterval.TIME_OFFSET)
         var newTo = centerTime.plusSeconds(TimeInterval.TIME_OFFSET)
-        if (availableRanges.size > 0) {
+        if (availableRanges.isNotEmpty()) {
             if (newFrom < availableRanges[0].startDate) {
                 newFrom = availableRanges[0].startDate
                 newTo = newFrom.plusSeconds(TimeInterval.TIME_OFFSET * 2)
@@ -400,13 +302,12 @@ class CCTVArchivePlayerViewModel(
                 newFrom = newTo.plusSeconds(-TimeInterval.TIME_OFFSET * 2)
             }
         }
-
         return TimeInterval(newFrom, newTo, DataModule.serverTz)
     }
 
     companion object {
         const val dialogPrepareVideo: Int = 1
-        const val SEEK_STEP = 15_000L  // интервал перемотки в миллисекундах видео архива при двойном тапе
+        const val SEEK_STEP = 15_000L
     }
 
     enum class UiMode {

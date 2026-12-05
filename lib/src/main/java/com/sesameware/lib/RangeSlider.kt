@@ -2,6 +2,7 @@ package com.sesameware.lib
 
 import android.content.Context
 import android.content.res.TypedArray
+import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.util.AttributeSet
@@ -28,7 +29,7 @@ class RangeSlider @JvmOverloads constructor(
     var slider: RangeSliderView private set
     private val itemCount = 5
     private val itemWidth: Int get() = measuredWidth / itemCount
-    private var mMaskImages: HashBitmap? = null
+    private var mMaskImages: List<Bitmap?>? = null
 
     init {
         _binding = RangeSliderBinding.inflate(LayoutInflater.from(context), this, true)
@@ -114,7 +115,7 @@ class RangeSlider @JvmOverloads constructor(
         )
     }
 
-    fun setMaskImages(images: HashBitmap) {
+    fun setMaskImages(images: List<Bitmap?>) {
         mMaskImages = images
         binding.rvImageMask.adapter?.notifyDataSetChanged()
     }

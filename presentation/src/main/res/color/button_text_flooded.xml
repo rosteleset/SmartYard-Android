@@ -2,6 +2,6 @@
 
     <item android:color="#90FFFFFF"  android:state_enabled="false"/>
 
-    <item android:color="@color/on_filled" />
+    <item android:color="@color/on_flooded" />
 
 </selector>

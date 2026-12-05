@@ -7,96 +7,142 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
+import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.signature.ObjectKey
 import com.sesameware.data.DataModule
 import com.sesameware.domain.model.response.ProviderConfig
-import com.sesameware.lib.dpToPx
+import com.sesameware.domain.model.response.CCTVYoutubeData
 import com.sesameware.smartyard_oem.BuildConfig
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCityCameraBinding
+import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToMargin
 import com.sesameware.smartyard_oem.ui.applyBottomNavInsetsToPadding
-import com.sesameware.smartyard_oem.ui.common.player.CCTVStreamPlayerManager
-import com.sesameware.smartyard_oem.ui.common.player.toStreamSourceConfig
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerManager
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerView
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
 import com.sesameware.smartyard_oem.ui.main.ExitFullscreenListener
 import com.sesameware.smartyard_oem.ui.main.MainActivity
 import com.sesameware.smartyard_oem.ui.main.burger.cityCameras.adapters.CityCameraEventAdapter
 import com.sesameware.smartyard_oem.ui.main.player.log.PlayerLogFragment
+import com.sesameware.smartyard_oem.ui.removeBottomNavInsetsFromMargin
 import com.sesameware.smartyard_oem.ui.showStandardAlert
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
 import org.koin.java.KoinJavaComponent.injectOrNull
+import org.threeten.bp.LocalDateTime
 
 class CityCameraFragment : Fragment(), ExitFullscreenListener {
     private var _binding: FragmentCityCameraBinding? = null
     private val binding get() = _binding!!
     private val delegate: CityCameraDelegate? by injectOrNull(CityCameraDelegate::class.java)
 
-    private val playerManager: CCTVStreamPlayerManager by inject()
+    private val playerManager: CCTVPlayerManager by inject()
+    private var playerView: CCTVPlayerView? = null
     private val viewModel: CityCamerasViewModel by sharedStateViewModel()
-
-    //для полноэкранного режима
-    private var lpVideoWrap: ViewGroup.LayoutParams? = null
-    private var videoWrapAspectRatio = 0f
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?): View {
-        (activity as? MainActivity)?.setExitFullscreenListener(this)
         _binding = FragmentCityCameraBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (viewModel.isFullscreen.value == true) {
+                    viewModel.setFullscreen(false)
+                } else {
+                    isEnabled = false
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
+
         bindViews()
+        // Clear replayed state before observers become active on this new view.
+        viewModel.clearCameraScreen()
         setupObservers()
         delegate?.extendConfig(binding, viewModel, viewLifecycleOwner)
     }
 
     private fun bindViews() {
-        binding.ivCityCameraBack.setOnClickListener {
+        // The preview stays underneath the transport-only live overlay.
+        binding.videoWrap.root.background = null
+        binding.videoWrap.zlOnline.removeAllViews()
+        playerView = CCTVPlayerView(requireContext())
+        playerView?.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        )
+        playerView?.let { binding.videoWrap.zlOnline.addView(it) }
+
+        binding.ivBack.setOnClickListener {
             this.findNavController().popBackStack()
         }
 
-        binding.llCityCameraMain.applyBottomNavInsetsToPadding()
-
-        binding.btnCityCameraEvents.isVisible =
+        binding.btnEvents.isVisible =
             DataModule.providerConfig.issuesVersion.lowercase() != ProviderConfig.ISSUES_VERSION_NONE
-        binding.btnCityCameraEvents.setOnClickListener {
-            binding.btnCityCameraEvents.isVisible = false
+        binding.btnEvents.setOnClickListener {
+            binding.btnEvents.isVisible = false
             binding.clEvents.isVisible = true
         }
 
-        binding.btnCityCameraRequestRecord.setOnClickListener {
+        binding.btnRequestRecord.setOnClickListener {
             this.findNavController().navigate(R.id.action_cityCameraFragment_to_requestRecordFragment)
         }
 
-        binding.ivCityCameraFullscreen.setOnClickListener {
+        binding.videoWrap.mFullscreen.setOnClickListener {
             viewModel.isFullscreen.value?.let {
                 viewModel.setFullscreen(!it)
             }
         }
 
-        binding.videoWrap.clipToOutline = true
+        binding.cameraVideoContainer.clipToOutline = true
+
+        binding.clParkingCard.setOnClickListener {
+            val camera = viewModel.chosenCamera.value ?: return@setOnClickListener
+            this.findNavController().navigate(
+                CityCameraFragmentDirections.actionCityCameraFragmentToParkingFragment(
+                    camera.id,
+                    camera.name,
+                    camera.latitude?.toFloat() ?: Float.NaN,
+                    camera.longitude?.toFloat() ?: Float.NaN
+                )
+            )
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        binding.cctvPlayerView.resetZoom()
+        binding.videoWrap.zlOnline.resetZoom()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (activity as? MainActivity)?.setExitFullscreenListener(this)
+    }
+
+    override fun onPause() {
+        (activity as? MainActivity)?.clearExitFullscreenListener(this)
+        super.onPause()
     }
 
     override fun onExitFullscreen() {
@@ -109,44 +155,95 @@ class CityCameraFragment : Fragment(), ExitFullscreenListener {
         viewModel.chosenCamera.observe(
             viewLifecycleOwner
         ) { camera ->
-            camera ?: return@observe
+            if (camera == null) {
+                Glide.with(this).clear(binding.cameraPreview)
+                binding.cameraPreview.setImageDrawable(null)
+                viewModel.clearCameraScreen()
+                return@observe
+            }
+            val preview = CCTVPreview(camera)
+            Glide.with(this).asBitmap().load(preview)
+                .signature(ObjectKey(preview.cacheKey))
+                .fitCenter().dontAnimate().diskCacheStrategy(DiskCacheStrategy.ALL)
+                .into(binding.cameraPreview)
+            viewModel.loadCamera(camera)
+            viewModel.getEvents(camera.id)
 
             val slash = camera.name.indexOf("/")
             if (0 < slash && slash < camera.name.length - 1) {
-                binding.tvCityCameraTitle.text = camera.name.substring(0, slash).trim()
-                binding.tvCityCameraTitleSub.text = camera.name.substring(slash + 1).trim()
+                binding.tvTitle.text = camera.name.substring(0, slash).trim()
+                binding.tvTitleSub.text = camera.name.substring(slash + 1).trim()
             } else {
-                binding.tvCityCameraTitle.text = camera.name
-                binding.tvCityCameraTitleSub.text = ""
+                binding.tvTitle.text = camera.name
+                binding.tvTitleSub.text = ""
             }
+            binding.tvFullscreenTitle.text = binding.tvTitle.text
+        }
 
-            playerManager.attach(
-                lifecycleOwner = viewLifecycleOwner,
-                playerView = binding.cctvPlayerView,
-                config = camera.toStreamSourceConfig(),
-                muteButton = binding.mMute,
-                playerLogButton = binding.ivPlayerLog,
-                fragmentManager = childFragmentManager
-            )
-            binding.ivPlayerLog.isVisible = BuildConfig.DEBUG && viewModel.isFullscreen.value == true
-
-            viewModel.getEvents(camera.id) {
-                if (viewModel.eventList.isEmpty()) {
-                    binding.btnCityCameraEvents.isVisible = false
-                    binding.clEvents.isVisible = true
-                } else {
-                    binding.btnCityCameraEvents.text = resources.getString(
-                        R.string.city_camera_events_count,
-                        viewModel.eventList.size
+        viewModel.streamConfig.observe(viewLifecycleOwner) { config ->
+            if (config == null) {
+                playerManager.detach()
+                binding.videoWrap.mMute.isVisible = false
+                binding.videoWrap.ivNoStream.isVisible = false
+                return@observe
+            }
+            playerView?.let { playerView ->
+                with(binding.videoWrap) {
+                    playerManager.attach(
+                        lifecycleOwner = this@CityCameraFragment.viewLifecycleOwner,
+                        playerView = playerView,
+                        config = config,
+                        muteButton = mMute,
+                        progressBar = mProgress,
+                        noStream = ivNoStream,
+                        zoomLayout = zlOnline,
+                        playerLogContainerId = playerLogContainer.id,
+                        playerLogButton = ivPlayerLog,
+                        fragmentManager = this@CityCameraFragment.childFragmentManager
                     )
+
+                    ivPlayerLog.isVisible =
+                        BuildConfig.DEBUG && this@CityCameraFragment.viewModel.isFullscreen.value == true
                 }
-                setupEventAdapter()
+            }
+        }
+
+        viewModel.chosenCamera.observe(viewLifecycleOwner) { bindParkingCard() }
+        viewModel.parkingSummaries.observe(viewLifecycleOwner) { bindParkingCard() }
+
+        viewModel.streamLoading.observe(viewLifecycleOwner) { loading ->
+            if (loading) {
+                binding.videoWrap.mProgress.isVisible = true
+                binding.videoWrap.ivNoStream.isVisible = false
+            } else if (viewModel.streamConfig.value == null) {
+                binding.videoWrap.mProgress.isVisible = false
+            }
+        }
+        viewModel.streamError.observe(viewLifecycleOwner) { error ->
+            if (error != null) {
+                binding.videoWrap.mProgress.isVisible = false
+                binding.videoWrap.ivNoStream.isVisible = true
+            }
+        }
+        viewModel.events.observe(viewLifecycleOwner) { events ->
+            binding.btnEvents.isVisible = events.isNotEmpty() &&
+                DataModule.providerConfig.issuesVersion.lowercase() != ProviderConfig.ISSUES_VERSION_NONE
+            binding.clEvents.isVisible = events.isEmpty()
+            binding.clEvents.applyBottomNavInsetsToPadding()
+            binding.btnEvents.text = resources.getString(R.string.city_camera_events_count, events.size)
+            setupEventAdapter(events)
+        }
+        viewModel.eventsError.observe(viewLifecycleOwner) { error ->
+            if (error != null) {
+                showStandardAlert(requireContext(), getString(R.string.error),
+                    error.localizedMessage ?: getString(R.string.error))
             }
         }
 
         viewModel.isFullscreen.observe(
             viewLifecycleOwner
         ) { fullscreen ->
+            bindParkingCard()
             if (fullscreen) {
                 setFullscreenMode()
             } else {
@@ -155,11 +252,29 @@ class CityCameraFragment : Fragment(), ExitFullscreenListener {
         }
     }
 
-    private fun setupEventAdapter() {
+    // MotionScene leaves visibility to the camera data and animates the card out in fullscreen.
+    private fun bindParkingCard() {
+        val summary = viewModel.chosenCamera.value?.let { viewModel.parkingSummary(it) }
+        binding.clParkingCard.isVisible = summary != null
+        binding.clParkingCard.isEnabled = summary != null && viewModel.isFullscreen.value != true
+        summary ?: return
+
+        val isOld = summary.isOld(LocalDateTime.now())
+        binding.tvParkingFree.text = summary.freeText(resources)
+        binding.tvParkingFree.setTextColor(
+            ContextCompat.getColor(requireContext(), if (isOld) R.color.no_accent else R.color.marker_parking)
+        )
+        binding.tvParkingUpdated.text = summary.updatedText(resources, LocalDateTime.now())
+        binding.tvParkingOld.isVisible = isOld
+    }
+
+    private fun setupEventAdapter(events: List<CCTVYoutubeData>) {
+        binding.rvEvents.clearOnScrollListeners()
+        binding.llBottom.isVisible = false
         val llm = LinearLayoutManager(requireContext())
-        binding.rvCityCameraEvents.layoutManager = llm
-        val adapter = CityCameraEventAdapter(viewModel.eventList, CityCamerasViewModel.CHUNK_ITEM_COUNT) {
-            val youtubeIntent = Intent(Intent.ACTION_VIEW, Uri.parse(viewModel.eventList[it].url))
+        binding.rvEvents.layoutManager = llm
+        val adapter = CityCameraEventAdapter(events, CityCamerasViewModel.CHUNK_ITEM_COUNT) {
+            val youtubeIntent = Intent(Intent.ACTION_VIEW, events[it].url.toUri())
             try {
                 startActivity(youtubeIntent)
             } catch (e: ActivityNotFoundException) {
@@ -168,71 +283,60 @@ class CityCameraFragment : Fragment(), ExitFullscreenListener {
                     resources.getString(R.string.city_camera_youtube_msg))
             }
         }
-        binding.rvCityCameraEvents.adapter = adapter
-        binding.rvCityCameraEvents.addOnScrollListener(object: RecyclerView.OnScrollListener() {
+        binding.rvEvents.adapter = adapter
+        binding.rvEvents.addOnScrollListener(object: RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
 
                 val i1 = llm.findFirstCompletelyVisibleItemPosition()
                 val i2 = llm.findLastCompletelyVisibleItemPosition()
 
-                if (i2 == viewModel.eventList.size - 1 && i1 > 0) {
-                    binding.ivCityCameraArrowUp.visibility = View.VISIBLE
-                    binding.tvCityCameraScroll.text = resources.getString(R.string.city_camera_scroll_up)
-                    binding.llCityCameraBottom.visibility = View.VISIBLE
+                if (i2 == events.size - 1 && i1 > 0) {
+                    binding.ivArrowUp.visibility = View.VISIBLE
+                    binding.tvScroll.text = resources.getString(R.string.city_camera_scroll_up)
+                    binding.llBottom.visibility = View.VISIBLE
                 } else {
-                    if (i2 == adapter.currentSize() - 1 && adapter.currentSize() < viewModel.eventList.size) {
-                        binding.ivCityCameraArrowUp.visibility = View.INVISIBLE
-                        val diff = viewModel.eventList.size - adapter.currentSize()
+                    if (i2 == adapter.currentSize() - 1 && adapter.currentSize() < events.size) {
+                        binding.ivArrowUp.visibility = View.INVISIBLE
+                        val diff = events.size - adapter.currentSize()
                         val more =
                             if (diff < CityCamerasViewModel.CHUNK_ITEM_COUNT) diff else CityCamerasViewModel.CHUNK_ITEM_COUNT
-                        binding.tvCityCameraScroll.text =
+                        binding.tvScroll.text =
                             resources.getString(R.string.city_camera_load_more, more)
-                        binding.llCityCameraBottom.visibility = View.VISIBLE
+                        binding.llBottom.visibility = View.VISIBLE
                     } else {
-                        binding.llCityCameraBottom.visibility = View.INVISIBLE
+                        binding.llBottom.visibility = View.INVISIBLE
                     }
                 }
             }
         })
 
-        binding.llCityCameraBottom.setOnClickListener {
-            if (adapter.currentSize() < viewModel.eventList.size) {
+        binding.llBottom.setOnClickListener {
+            if (adapter.currentSize() < events.size) {
                 adapter.setCurrentSize(adapter.currentSize() + CityCamerasViewModel.CHUNK_ITEM_COUNT)
             } else {
                 llm.scrollToPosition(0)
             }
-            binding.llCityCameraBottom.visibility = View.INVISIBLE
+            binding.llBottom.visibility = View.INVISIBLE
         }
     }
 
     private fun setFullscreenMode() {
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
-        //сохраняем дефолтный layout
-        lpVideoWrap = binding.videoWrap.layoutParams
-
-        binding.ivPlayerLog.isVisible = BuildConfig.DEBUG
-        binding.ivCityCameraFullscreen.isSelected = true
-        binding.videoWrap.background = null
-        videoWrapAspectRatio = binding.videoWrap.aspectRatio
-        binding.videoWrap.setAspectRatio(0f)
-        (activity as? MainActivity)?.binding?.llMain?.background = ColorDrawable(Color.BLACK)
-
         (activity as? MainActivity)?.hideSystemUI()
-        (activity as? MainActivity)?.binding?.navHostContainer?.visibility = View.INVISIBLE
-        (binding.videoWrap.parent as ViewGroup).removeView(binding.videoWrap)
-        (activity as? MainActivity)?.binding?.llMain?.addView(binding.videoWrap, 0)
 
-        binding.videoWrap.applyBottomNavInsetsToPadding()
-        val lp = binding.videoWrap.layoutParams as FrameLayout.LayoutParams
-        lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-        lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-        lp.topMargin = 0
-        binding.videoWrap.layoutParams = lp
-        binding.videoWrap.requestLayout()
-        binding.cctvPlayerView.resetZoom()
+        binding.cameraVideoContainer.setBackgroundColor(android.graphics.Color.BLACK)
+        binding.cameraVideoContainer.clipToOutline = false
+        binding.cameraVideoContainer.setPadding(0, 0, 0, 0)
+        binding.videoWrap.mFullscreen.isSelected = true
+        binding.videoWrap.ivPlayerLog.isVisible = BuildConfig.DEBUG && viewModel.isFullscreen.value == true
+
+        binding.motionLayout.transitionToEnd()
+        binding.videoWrap.zlOnline.resetZoom()
+        binding.videoWrap.ivPlayerLog.applyBottomNavInsetsToMargin()
+        binding.videoWrap.mMute.applyBottomNavInsetsToMargin()
+        binding.videoWrap.mFullscreen.applyBottomNavInsetsToMargin()
     }
 
     @SuppressLint("SourceLockedOrientationActivity")
@@ -241,40 +345,35 @@ class CityCameraFragment : Fragment(), ExitFullscreenListener {
         if (logFragment != null && logFragment.isAdded && !logFragment.isHidden) {
             childFragmentManager.beginTransaction().hide(logFragment).commit()
         }
+
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         (activity as? MainActivity)?.showSystemUI()
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        (binding.videoWrap.parent as ViewGroup).removeView(binding.videoWrap)
-        if (videoWrapAspectRatio > 0f) binding.videoWrap.setAspectRatio(videoWrapAspectRatio)
-        (activity as? MainActivity)?.binding?.navHostContainer?.visibility = View.VISIBLE
-        binding.llCityCameraMain.addView(binding.videoWrap, 0)
-        binding.ivPlayerLog.isVisible = false
-        binding.ivCityCameraFullscreen.isSelected = false
-        binding.videoWrap.background = ContextCompat.getDrawable(requireContext(), R.drawable.background_radius_video_clip)
+        binding.cameraVideoContainer.background = ContextCompat.getDrawable(requireContext(), R.drawable.background_radius_video_clip)
+        binding.cameraVideoContainer.clipToOutline = true
+        binding.videoWrap.mFullscreen.isSelected = false
+        binding.videoWrap.ivPlayerLog.isVisible = false
 
-        //возвращаем дефолтные layouts
-        lpVideoWrap?.let { lp ->
-            ViewCompat.setOnApplyWindowInsetsListener(binding.videoWrap, null)
-            if (lp is ViewGroup.MarginLayoutParams) {
-                lp.height = 222.dpToPx()
-                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                lp.marginStart = 16.dpToPx()
-                lp.marginEnd = 16.dpToPx()
-                lp.topMargin = 16.dpToPx()
-            }
-            binding.videoWrap.layoutParams = lp
-            binding.videoWrap.requestLayout()
-        }
-        binding.cctvPlayerView.resetZoom()
-        (activity as? MainActivity)?.binding?.llMain?.background = ColorDrawable(ContextCompat.getColor(requireContext(), R.color.shaded_background))
+        binding.videoWrap.ivPlayerLog.removeBottomNavInsetsFromMargin()
+        binding.videoWrap.mMute.removeBottomNavInsetsFromMargin()
+        binding.videoWrap.mFullscreen.removeBottomNavInsetsFromMargin()
+
+        binding.motionLayout.transitionToStart()
+        binding.videoWrap.zlOnline.resetZoom()
     }
 
     override fun onDestroyView() {
-        (activity as? MainActivity)?.setExitFullscreenListener(null)
+        (activity as? MainActivity)?.clearExitFullscreenListener(this)
         activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        _binding = null
-
+        playerManager.detach()
+        Glide.with(this).clear(binding.cameraPreview)
+        binding.cameraPreview.setImageDrawable(null)
+        playerView = null
+        viewModel.clearCameraScreen()
+        binding.rvEvents.clearOnScrollListeners()
+        binding.rvEvents.adapter = null
         super.onDestroyView()
+        _binding = null
     }
 }

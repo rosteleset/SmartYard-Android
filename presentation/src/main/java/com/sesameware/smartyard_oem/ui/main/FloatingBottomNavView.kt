@@ -26,7 +26,6 @@ import androidx.core.graphics.toColorInt
 import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.size
-import com.google.common.collect.Multimaps.index
 import com.sesameware.smartyard_oem.R
 
 class FloatingBottomNavView @JvmOverloads constructor(
@@ -34,6 +33,14 @@ class FloatingBottomNavView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
+
+    companion object {
+        const val LABEL_VISIBILITY_AUTO = -1
+        const val LABEL_VISIBILITY_SELECTED = 0
+        const val LABEL_VISIBILITY_LABELED = 1
+        const val LABEL_VISIBILITY_UNLABELED = 2
+    }
+
     private var activeTabResource = 0
     private var inactiveTabResource = 0
 
@@ -43,6 +50,14 @@ class FloatingBottomNavView @JvmOverloads constructor(
     private var strokeBgColor = "#1A000000".toColorInt()
     private var indicatorColor = "#26007AFF".toColorInt()
     private var badgeColor = "#FF3B30".toColorInt()
+
+    var labelVisibilityMode: Int = LABEL_VISIBILITY_AUTO
+        set(value) {
+            if (field != value) {
+                field = value
+                itemIds.forEach { updateTabColor(it) }
+            }
+        }
 
     private val indicatorView: View
     private val tabsContainer: LinearLayout
@@ -69,6 +84,7 @@ class FloatingBottomNavView @JvmOverloads constructor(
                 strokeBgColor = getColor(R.styleable.FloatingBottomNavView_strokeBackgroundColor, strokeBgColor)
                 indicatorColor = getColor(R.styleable.FloatingBottomNavView_indicatorColor, indicatorColor)
                 badgeColor = getColor(R.styleable.FloatingBottomNavView_badgeColor, badgeColor)
+                labelVisibilityMode = getInt(R.styleable.FloatingBottomNavView_labelMode, LABEL_VISIBILITY_AUTO)
                 menuRes = getResourceId(R.styleable.FloatingBottomNavView_menu, 0)
             }
         }
@@ -239,6 +255,8 @@ class FloatingBottomNavView @JvmOverloads constructor(
         itemIds.add(itemId)
         tabViews.add(TabViewHolder(imageView, titleView, badgeView))
 
+        itemIds.forEach { updateTabColor(it) }
+
         if (itemIds.size == 1) {
             setSelection(itemId, animate = false)
         } else if (!isInEditMode) {
@@ -268,11 +286,22 @@ class FloatingBottomNavView @JvmOverloads constructor(
         return true
     }
 
+    private fun shouldShowLabel(itemId: Int): Boolean {
+        return when (labelVisibilityMode) {
+            LABEL_VISIBILITY_AUTO -> if (itemIds.size > 3) itemId == selectedItemId else true
+            LABEL_VISIBILITY_SELECTED -> itemId == selectedItemId
+            LABEL_VISIBILITY_LABELED -> true
+            LABEL_VISIBILITY_UNLABELED -> false
+            else -> true
+        }
+    }
+
     private fun updateTabColor(@IdRes itemId: Int) {
         val isSelected = itemId == selectedItemId
         val color = if (isSelected) activeTabColor else inactiveTabColor
 
         val index = itemIds.indexOf(itemId)
+        if (index == -1) return
         val tab = tabViews[index]
 
         tab.icon.isSelected = isSelected
@@ -283,7 +312,10 @@ class FloatingBottomNavView @JvmOverloads constructor(
             tab.icon.setColorFilter(color)
         }
 
-        tab.text?.setTextColor(color)
+        tab.text?.let { titleView ->
+            titleView.setTextColor(color)
+            titleView.isVisible = shouldShowLabel(itemId)
+        }
     }
 
     fun removeItem(@IdRes itemId: Int) {
@@ -293,6 +325,8 @@ class FloatingBottomNavView @JvmOverloads constructor(
         tabsContainer.removeViewAt(index)
         itemIds.removeAt(index)
         tabViews.removeAt(index)
+
+        itemIds.forEach { updateTabColor(it) }
 
         if (selectedItemId == itemId) {
             setSelection(itemIds.firstOrNull() ?: -1, animate = true)

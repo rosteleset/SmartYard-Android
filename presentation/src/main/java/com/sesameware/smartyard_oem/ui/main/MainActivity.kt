@@ -21,6 +21,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -61,8 +62,10 @@ import com.sesameware.smartyard_oem.ui.setupWithNavController
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.sesameware.data.player.log.PlayerDebugTree
 import com.sesameware.domain.interfaces.NetworkMonitor
 import com.sesameware.domain.model.NetworkStatus
+import com.sesameware.smartyard_oem.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -224,6 +227,10 @@ class MainActivity : CommonActivity(), BottomNavProvider {
             isEnabled = false
             onBackPressedDispatcher.onBackPressed()
             isEnabled = true
+        }
+
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
         }
 
         delegate?.extendConfig(binding)
@@ -718,6 +725,11 @@ class MainActivity : CommonActivity(), BottomNavProvider {
 
     fun setExitFullscreenListener(exitFullscreenListener: ExitFullscreenListener?) {
         this.exitFullscreenListener = exitFullscreenListener
+    }
+
+    /** A departing player must not clear a listener registered by the next screen. */
+    fun clearExitFullscreenListener(listener: ExitFullscreenListener) {
+        if (exitFullscreenListener === listener) exitFullscreenListener = null
     }
 
     private fun setupInsets() {

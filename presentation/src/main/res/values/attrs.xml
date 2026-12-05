@@ -8,13 +8,6 @@
         <attr name="orientationLandscap" format="boolean" />
     </declare-styleable>
 
-    <declare-styleable name="MorphBottomNavigationView">
-        <attr format="color" name="backgroundTint"/>
-        <attr format="dimension" name="morphItemRadius"/>
-        <attr format="dimension" name="morphVerticalOffset"/>
-        <attr format="dimension" name="morphCornerRadius"/>
-    </declare-styleable>
-
     <declare-styleable name="FixedListView">
         <attr name="tools_listItem" format="reference" />
         <attr name="tools_itemCount" format="integer" />
@@ -37,11 +30,29 @@
         <attr name="strokeBackgroundColor" format="color" />
         <attr name="indicatorColor" format="color" />
         <attr name="badgeColor" format="color" />
+        <attr name="labelMode" format="enum">
+            <enum name="auto" value="-1" />
+            <enum name="selected" value="0" />
+            <enum name="labeled" value="1" />
+            <enum name="unlabeled" value="2" />
+        </attr>
     </declare-styleable>
 
     <declare-styleable name="IconCardButton">
         <attr name="android:src" />
         <attr name="srcCompat" format="reference" />
+        <attr name="cardBackgroundColor" />
+        <attr name="cardCornerRadius" />
+        <attr name="cardElevation" />
+    </declare-styleable>
+
+    <declare-styleable name="SlidingWindowDotsView">
+        <attr name="dotsRadius" format="dimension" />
+        <attr name="dotsGap" format="dimension" />
+        <attr name="dotsSelectedColor" format="color" />
+        <attr name="dotsUnselectedColor" format="color" />
+        <attr name="dotsUnselectedScale" format="float" />
+        <attr name="dotsUnselectedAlpha" format="float" />
     </declare-styleable>
 
 </resources>

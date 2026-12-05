@@ -2,7 +2,6 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:attrs="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
@@ -92,19 +91,19 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <com.rd.PageIndicatorView
+    <com.sesameware.smartyard_oem.ui.SlidingWindowDotsView
         android:id="@+id/pageIndicatorView"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
         android:layout_marginBottom="32dp"
+        app:layout_constrainedWidth="true"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:piv_animationType="worm"
-        app:piv_selectedColor="@color/brand"
-        app:piv_unselectedColor="#DBDDE3"
-        attrs:piv_padding="24dp"
-        attrs:piv_radius="8dp" />
+        app:dotsSelectedColor="@color/brand"
+        app:dotsUnselectedColor="#DBDDE3"
+        app:dotsGap="24dp"
+        app:dotsRadius="8dp" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

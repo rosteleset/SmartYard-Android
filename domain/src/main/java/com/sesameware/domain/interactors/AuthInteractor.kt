@@ -26,8 +26,8 @@ class AuthInteractor(
         return repository.registerPushToken(token, bundle)
     }
 
-    suspend fun requestCode(userPhone: String, deviceToken: String): RequestCodeResponse {
-        return repository.requestCode(userPhone, deviceToken)
+    suspend fun requestCode(userPhone: String, deviceToken: String, method: String? = null): RequestCodeResponse {
+        return repository.requestCode(userPhone, deviceToken, method)
     }
 
     suspend fun confirmCode(

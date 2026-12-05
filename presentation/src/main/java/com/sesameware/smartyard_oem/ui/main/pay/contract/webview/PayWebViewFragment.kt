@@ -1,5 +1,6 @@
 package com.sesameware.smartyard_oem.ui.main.pay.contract.webview
 
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -8,12 +9,16 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.ProgressBar
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentPayWebViewBinding
+import com.sesameware.smartyard_oem.ui.applyConfiguredTheme
+import com.sesameware.smartyard_oem.ui.injectSmartYardThemeScript
 import org.koin.androidx.viewmodel.ext.android.viewModel
+import timber.log.Timber
 
 class PayWebViewFragment : Fragment() {
     private var _binding: FragmentPayWebViewBinding? = null
@@ -28,9 +33,10 @@ class PayWebViewFragment : Fragment() {
         return binding.root
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityCreated(savedInstanceState: Bundle?) {
-        super.onActivityCreated(savedInstanceState)
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        val bgColor = ContextCompat.getColor(requireContext(), R.color.shaded_background)
+        binding.webView.setBackgroundColor(bgColor)
+        binding.webView.applyConfiguredTheme()
         binding.webView.settings.javaScriptEnabled = true
         binding.webView.loadUrl(args.url)
         binding.webView.webChromeClient = object : WebChromeClient() {
@@ -64,6 +70,15 @@ class PayWebViewFragment : Fragment() {
                 if (url?.contains("finish.html") == true) {
                     finishPay()
                 }
+            }
+
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                val isDark = view?.context?.resources?.getBoolean(R.bool.is_webview_dark) ?: true
+                val themeMode = if (isDark) "dark" else "light"
+                view?.injectSmartYardThemeScript(themeMode)
+
+                Timber.d("debug_web onPageStarted = $url")
             }
         }
     }

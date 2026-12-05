@@ -110,6 +110,8 @@
     <string name="input_address_title">Мекенжайды енгізіңіз</string>
     <string name="input_address_ok">Қол жетімді қызметтерді тексеріңіз</string>
     <string name="input_address_text_qr">Менде QR коды бар</string>
+    <string name="input_address_dialog_yes">Иә</string>
+    <string name="input_address_dialog_no">Жоқ</string>
 
     <!-- Потверждение адреса -->
     <string name="address_verification_title">Мекенжайды растау</string>
@@ -245,6 +247,8 @@
     <string name="add_widget">Виджет қосыңыз</string>
     <string name="error_map_permission">Картаны қажетті рұқсатсыз іске қосу мүмкін емес</string>
     <string name="address_choose_camera_title"> Камераны таңдаңыз</string>
+    <string name="cctv_terminal_error_ssl">SSL/TLS сертификатының қатесі</string>
+    <string name="cctv_terminal_error_unavailable">Камера қолжетімсіз</string>
     <string name="cctv_detail_tab_online">Онлайн</string>
     <string name="cctv_detail_tab_archive">Мұрағат</string>
     <string name="cctv_detail_tab_archive_is_missing">Мұрағат жоқ</string>
@@ -273,6 +277,15 @@
     <string name="city_camera_events">Оқиғалар </string>
     <string name="city_camera_events_count">Оқиғалар  (%d)</string>
     <string name="city_camera_request_record">Жазбаны сұрау</string>
+    <string name="parking_card_free">%2$d орынның %1$d бос</string>
+    <string name="parking_updated_today">%1$s жаңартылды</string>
+    <string name="parking_updated_date">%1$s, %2$s жаңартылды</string>
+    <string name="parking_old_warning">деректер өзекті болмауы мүмкін</string>
+    <string name="parking_route">Бағыт құру</string>
+    <string name="parking_refresh">Жаңарту</string>
+    <string name="parking_unavailable">Тұрақ туралы деректер қазір қолжетімсіз</string>
+    <string name="parking_area_free">%1$s — %3$d орынның %2$d бос</string>
+    <string name="parking_back">Артқа</string>
     <string name="city_camera_send_request">Сұрау жіберу</string>
     <string name="city_camera_scroll_up">Жоғары</string>
     <string name="city_camera_load_more">+ Көбірек жүктеу(%d)</string>
@@ -553,6 +566,7 @@
     <string name="tracked_events_delete_confirm_message">Бұл оқиғаны бақылауды шынымен тоқтатқыңыз келе ме \"%1$s\"?</string>
     <string name="tracked_events_delete_confirm_positive">Жою</string>
     <string name="tracked_events_delete_confirm_negative">Болдырмау</string>
+    <string name="tracked_events_edit_comment_title">Пікірді өзгерту</string>
 
     <!-- События -->
     <string name="event_log_track_group">Топты бақылау</string>

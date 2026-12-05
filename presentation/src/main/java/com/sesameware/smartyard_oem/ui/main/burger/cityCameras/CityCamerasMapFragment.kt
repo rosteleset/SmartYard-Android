@@ -6,13 +6,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.navigation.fragment.findNavController
+import com.sesameware.domain.model.response.CCTVData
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
-import com.sesameware.domain.model.response.CCTVCityCameraData
 import com.sesameware.smartyard_oem.MapFragment
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.FragmentCityCamerasMapBinding
-import com.sesameware.smartyard_oem.toLatLng
 import com.sesameware.smartyard_oem.ui.map.*
+import org.threeten.bp.LocalDateTime
 
 class CityCamerasMapFragment : MapFragment() {
     private var _binding: FragmentCityCamerasMapBinding? = null
@@ -42,13 +42,13 @@ class CityCamerasMapFragment : MapFragment() {
         }
 
         viewModel.getCityCameras {
-            createMapProvider(context, viewModel.cityCameraList)
+            createMapProvider(context, viewModel.cameraList)
         }
     }
 
     private fun createMapProvider(
         context: Context,
-        list: List<CCTVCityCameraData>
+        list: List<CCTVData>
     ) {
         val mapProvider = MapProvider(context)
         this.mapProvider = mapProvider
@@ -59,8 +59,9 @@ class CityCamerasMapFragment : MapFragment() {
             }
             true
         }
+        val now = LocalDateTime.now()
         val listMarker = list.mapIndexed { index, item ->
-            MarkerData(MarkerType.CityCamera, item.toLatLng(), "", index)
+            item.toMarkerData(index, now)
         }
         binding.llCityCamerasMap.removeAllViews()
         binding.llCityCamerasMap.addView(mapProvider)

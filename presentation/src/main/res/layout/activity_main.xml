@@ -25,6 +25,7 @@
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="8dp"
         app:menu="@menu/bottom_nav_menu"
+        app:labelMode="labeled"
         app:activeTabColor="@color/brand"
         app:inactiveTabColor="@color/no_accent"
         app:solidBackgroundColor="@color/bottom_nav_bg_solid"

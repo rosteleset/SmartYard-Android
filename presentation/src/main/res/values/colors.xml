@@ -10,6 +10,7 @@
     <color name="shaded_background">#F3F4FA</color>
     <color name="dialog_background">#F0F0F1</color>
     <color name="on_filled">#FFFFFF</color>
+    <color name="on_flooded">@color/on_filled</color>
     <color name="accent">#28323E</color>
     <color name="no_accent">#6D7A8A</color>
     <color name="positive">#1FBC62</color>
@@ -38,10 +39,13 @@
 
     <!-- Map -->
     <color name="marker_tint">@color/brand</color>
+    <color name="marker_parking">#28A745</color>
+    <color name="marker_parking_old">#8E99A6</color>
 
     <!-- Misc -->
     <color name="range_slider_unselected_mask">#4DFFFFFF</color>
     <color name="untinted_vector">#FF00FF</color>
+    <color name="switch_bg">#221F1F</color>
 
     <!-- Vehicle -->
     <color name="vehicle_box">@color/negative</color>

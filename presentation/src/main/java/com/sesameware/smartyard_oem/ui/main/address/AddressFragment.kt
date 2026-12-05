@@ -11,16 +11,14 @@ import android.view.ViewGroup
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.sesameware.data.DataModule
-import com.sesameware.domain.model.response.CCTVDataTree
+import com.sesameware.domain.model.response.CCTVDataNode
 import com.sesameware.domain.model.response.CCTVRepresentationType
 import com.sesameware.domain.model.response.CCTVViewTypeType
 import com.sesameware.domain.model.response.PRESENT_METHOD_OPEN_APP
@@ -101,10 +99,6 @@ class AddressFragment : Fragment(), GuestAccessDialogFragment.OnGuestAccessListe
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            Glide.get(requireContext())
-        }
-
         initAddressList()
         bindViews()
         initActivityObservers()
@@ -248,7 +242,7 @@ class AddressFragment : Fragment(), GuestAccessDialogFragment.OnGuestAccessListe
             val group = mCCTVViewModel.cameraGroups.value
             mCCTVViewModel.chosenIndex.value = null
             mCCTVViewModel.chosenCamera.value = null
-            mCCTVViewModel.chooseGroup(group?.groupId ?: CCTVDataTree.DEFAULT_GROUP_ID)
+            mCCTVViewModel.chooseGroup(group?.groupId ?: CCTVDataNode.DEFAULT_GROUP_ID)
             mCCTVViewModel.getCameraList(
                 group?.cameras ?: listOf(),
                 group?.type ?: CCTVRepresentationType.MAP
