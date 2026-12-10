@@ -79,6 +79,7 @@ buildscript {
 }
 
 plugins {
+    //noinspection GradlePluginVersion
     id 'com.android.application' version "$androidPlugin" apply false
     id 'org.jetbrains.kotlin.android' version "$kotlinPlugin" apply false
     id 'org.jetbrains.kotlin.plugin.compose' version "$kotlinPlugin" apply false
@@ -98,5 +99,5 @@ ext {
 }
 
 tasks.register('clean', Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
