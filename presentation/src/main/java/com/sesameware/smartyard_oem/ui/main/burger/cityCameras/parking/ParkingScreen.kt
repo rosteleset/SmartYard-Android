@@ -92,7 +92,7 @@ fun ParkingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, top = 40.dp, end = 16.dp, bottom = 16.dp + rememberBottomNavInsets()),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + rememberBottomNavInsets()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (state) {

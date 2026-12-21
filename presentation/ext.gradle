@@ -1,0 +1,25 @@
+android {
+    productFlavors {
+        teledom {
+            dimension "site"
+            applicationId "com.sesameware.smartyard_oem"
+        }
+    }
+}
+
+tracer {
+    create('defaultConfig') {
+        pluginToken = ""
+    }
+    create('debug') {
+        appToken = ""
+        uploadMapping = false
+        uploadNativeSymbols = false
+    }
+    create('release') {
+        appToken = ""
+        uploadMapping = true
+        uploadNativeSymbols = true
+        uploadRetryCount = 3
+    }
+}

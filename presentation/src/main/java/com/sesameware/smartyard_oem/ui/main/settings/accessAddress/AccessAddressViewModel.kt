@@ -41,8 +41,7 @@ class AccessAddressViewModel(
     val roommate: LiveData<List<Roommate>> get() = _roommate
 
     private val _licensePlates = MutableLiveData<List<LicensePlate>>(listOf())
-    val licensePlates: LiveData<List<LicensePlate>> get() =
-        _licensePlates.distinctUntilChanged()
+    val licensePlates: LiveData<List<LicensePlate>> get() = _licensePlates.distinctUntilChanged()
 
     private val _dialogToSuccessSms = MutableLiveData<Event<Unit>>()
     val dialogToSuccessSms: LiveData<Event<Unit>> get() = _dialogToSuccessSms

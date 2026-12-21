@@ -7,7 +7,7 @@
     <string name="app_message">Update app?</string>
     <string name="default_notification_channel_id">channel_inbox</string>
     <string name="widget_title">Smart Yard</string>
-    <string name="privacy_policy"></string>
+    <string name="privacy_policy" />
 
     <!-- Настройки -->
     <string name="setting_dialog_exit_caption">Exit</string>
@@ -235,8 +235,10 @@
     <!-- Web View -->
     <string name="web_bottom_back">Back</string>
 
-    <string name="sound">Sound</string>
-    <string name="choose_sound">Select sound</string>
+    <string name="notification_sound">Notification tone</string>
+    <string name="notification_settings">Notification settings</string>
+    <string name="choose_notification_sound">Select notification sound</string>
+    <string name="choose_ringtone">Select ringtone</string>
     <string name="next">Next</string>
     <string name="save">Save</string>
     <string name="chat_no_contract">(Contract number is missing)</string>
@@ -394,8 +396,6 @@
         ]]>
     </string>
 
-    <string name="channel_inbox_title">Messages</string>
-    <string name="channel_calls_title">Incoming calls</string>
     <string name="event_log_pause">Pause</string>
     <string name="event_log_playing">Video</string>
     <string name="event_log_screenshot">Event screenshot</string>
@@ -507,11 +507,13 @@
     <string name="text_scroll_up">Scroll up</string>
     <string name="title_common_settings">Common settings</string>
     <string name="user_name_sample">Alexeyev V.B.</string>
-    <string name="title_notifications">Notifications</string>
+    <string name="title_notifications">Notifications and calls</string>
     <string name="title_theme">Theme</string>
     <string name="item_theme_light">Light</string>
     <string name="item_theme_dark">Dark</string>
     <string name="title_call_ringtone">Incoming call ringtone</string>
+    <string name="vibration_call">Incoming call vibration</string>
+    <string name="vibration_notification">Notification vibration</string>
     <string name="receive_notifications">Receive notifications</string>
     <string name="lack_funds_notifications">Notify about low balance</string>
     <string name="balance_notify_near_zero">Send notification when the balance approaches zero</string>
@@ -625,4 +627,6 @@
     <!-- Период действия -->
     <string name="period_from">from: %s</string>
     <string name="period_to">to: %s</string>
+    <string name="sound_type_silent">Silent</string>
+    <string name="sound_type_default">Default - %1$s</string>
 </resources>

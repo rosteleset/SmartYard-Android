@@ -1,7 +1,7 @@
 package com.sesameware.smartyard_oem.ui
 
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.Activity.RESULT_OK
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.Notification
@@ -25,14 +25,10 @@ import android.graphics.PorterDuff.Mode
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Build.VERSION
-import android.os.Build.VERSION_CODES
+import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.InputFilter
 import android.text.Spanned
 import android.text.format.DateFormat
@@ -73,6 +69,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.marginBottom
@@ -91,17 +88,16 @@ import com.karumi.dexter.MultiplePermissionsReport
 import com.karumi.dexter.PermissionToken
 import com.karumi.dexter.listener.PermissionRequest
 import com.karumi.dexter.listener.multi.MultiplePermissionsListener
-import com.sesameware.data.Crashlytics
 import com.sesameware.data.DataModule
 import com.sesameware.data.prefs.PreferenceStorage
+import com.sesameware.domain.interfaces.NotificationChannelManager
 import com.sesameware.domain.model.PushCallData
 import com.sesameware.domain.utils.listenerEmpty
 import com.sesameware.domain.utils.listenerGeneric
-import com.sesameware.smartyard_oem.MessagingService
 import com.sesameware.smartyard_oem.R
+import com.sesameware.smartyard_oem.ui.call.CallNotificationDismissReceiver
+import com.sesameware.smartyard_oem.ui.call.CallRingingService
 import com.sesameware.smartyard_oem.ui.call.IncomingCallActivity
-import com.sesameware.smartyard_oem.ui.call.IncomingCallActivity.Companion.NOTIFICATION_ID
-import com.sesameware.smartyard_oem.ui.call.IncomingCallActivity.Companion.PUSH_DATA
 import com.sesameware.smartyard_oem.ui.main.BottomNavProvider
 import com.sesameware.smartyard_oem.ui.show_event.ShowEventActivity
 import com.sesameware.smartyard_oem.ui.widget.WidgetProvider
@@ -253,7 +249,7 @@ class ProgressDialog {
     }
 
     fun setColorFilter(drawable: Drawable, color: Int) {
-        if (VERSION.SDK_INT >= VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             drawable.colorFilter = BlendModeColorFilter(color, SRC_ATOP)
         } else {
             @Suppress("DEPRECATION")
@@ -269,7 +265,7 @@ class ProgressDialog {
 
             val view = getView(it)
             dialog.window?.setContentView(view, view.layoutParams)
-            dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            dialog.window?.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
             mDialog = dialog
             mDialog?.setCanceledOnTouchOutside(true)
         }
@@ -306,137 +302,73 @@ enum class Type(var value: String) {
     OWNER("owner")
 }
 
-class SoundChooser {
-    companion object {
-        private const val RESULT_SOUND = 999
-        fun getChosenTone(
-            context: Context,
-            type: Int,
-            flatId: Int?,
-            prefs: PreferenceStorage
-        ): RingtoneU {
-            val path = getPath(type, flatId, prefs)
-            try {
-                val uri = if (path != null) {
-                    Uri.parse(path)
-                } else {
-                    if (type == RingtoneManager.TYPE_RINGTONE) {
-                        Settings.System.DEFAULT_RINGTONE_URI
-                    } else {
-                        Settings.System.DEFAULT_NOTIFICATION_URI
-                    }
-                }
-                return RingtoneU(uri)
-            } catch (e: Throwable) {
-                val crashlytics = Crashlytics.getInstance()
-                crashlytics.setCustomKey("_melody_data", "flat_id = $flatId, path = ${path.orEmpty()}")
-                crashlytics.recordException(e)
-                crashlytics.setCustomKey("_melody_data", "")
-            }
-
-            return RingtoneU(null)
-        }
-
-        fun showSoundChooseIntent(
-            fragment: Fragment,
-            type: Int,
-            flatId: Int?,
-            prefs: PreferenceStorage
-        ) {
-            fragment.context?.let { context ->
-                val currentTone = getChosenTone(context, type, flatId, prefs)
-                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, type)
-                intent.putExtra(
-                    RingtoneManager.EXTRA_RINGTONE_TITLE,
-                    context.getString(R.string.choose_sound)
-                )
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentTone.uri)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                intent.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                @Suppress("DEPRECATION")
-                fragment.startActivityForResult(intent, RESULT_SOUND)
-            }
-        }
-
-        fun getDataFromIntent(
-            context: Context?,
-            requestCode: Int,
-            resultCode: Int,
-            data: Intent?,
-            callback: listenerGeneric<RingtoneU>
-        ) {
-            if (requestCode == RESULT_SOUND && resultCode == RESULT_OK) {
-                data?.let {
-                    @Suppress("DEPRECATION") val uri = it.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-                    uri?.let {
-                        context?.let {
-                            callback(RingtoneU(uri))
-                        }
-                    }
-                }
-            }
-        }
-
-        private fun getPath(type: Int, flatId: Int?, prefs: PreferenceStorage): String? {
-            return when {
-                type == RingtoneManager.TYPE_NOTIFICATION -> prefs.notifySoundUri
-                flatId != null -> prefs.addressOptions.getOption(flatId).notifySoundUri
-                else -> null
-            }
-        }
-    }
-
-    data class RingtoneU(val uri: Uri?) {
-        fun getToneTitle(context: Context): String {
-            return RingtoneManager.getRingtone(context, uri)?.getTitle(context) ?: ""
-        }
-    }
-}
-
 fun Context.dimenToPx(@DimenRes id: Int): Int = resources.getDimensionPixelSize(id)
 
 fun dpToPx(dp: Int): Float {
     return (dp * Resources.getSystem().displayMetrics.density)
 }
 
+@SuppressLint("FullScreenIntentPolicy")
 fun sendCallNotification(
     data: PushCallData,
     context: Context,
     prefs: PreferenceStorage
 ) {
-    Timber.d("debug_dmm  call sendCallNotification")
-    context.run {
-        val notId = prefs.notificationData.currentCallId
-        val intent = Intent(this, IncomingCallActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-            putExtra(PUSH_DATA, data)
-            putExtra(NOTIFICATION_ID, notId)
-        }
-        val pendingIntent =
-            PendingIntent.getActivity(this, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+    Timber.d("debug_dmm call sendCallNotification")
+    val notId = prefs.notificationData.currentCallId
 
-        val notificationBuilder = NotificationCompat.Builder(this, MessagingService.CHANNEL_CALLS_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
-            .setColor(ContextCompat.getColor(context, R.color.brand))
-            .setContentTitle(getString(R.string.call))
-            .setContentText(getString(R.string.from, data.callerId))
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setTimeoutAfter(30_000)
-            .setWhen(System.currentTimeMillis())
-            .setFullScreenIntent(pendingIntent, true)
+    CallRingingService.start(
+        context = context,
+        data = data,
+        notId = notId
+    )
+}
 
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notification = notificationBuilder.build()
-        notification.flags += Notification.FLAG_INSISTENT
-        notification.flags += Notification.FLAG_AUTO_CANCEL
-        notificationManager.notify(notId, notification)
+@SuppressLint("FullScreenIntentPolicy")
+fun buildCallNotification(
+    context: Context,
+    data: PushCallData,
+    notId: Int,
+    channelId: String
+): Notification {
+    val intent = Intent(context, IncomingCallActivity::class.java).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+        putExtra(IncomingCallActivity.PUSH_DATA, data)
+        putExtra(IncomingCallActivity.NOTIFICATION_ID, notId)
     }
+    val pendingIntent = PendingIntent.getActivity(
+        context,
+        notId,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    val dismissIntent = Intent(context, CallNotificationDismissReceiver::class.java).apply {
+        putExtra(IncomingCallActivity.NOTIFICATION_ID, notId)
+    }
+    val dismissPendingIntent = PendingIntent.getBroadcast(
+        context,
+        notId,
+        dismissIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    return NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
+        .setColor(ContextCompat.getColor(context, R.color.brand))
+        .setContentTitle(context.getString(R.string.call))
+        .setContentText(context.getString(R.string.from, data.callerId))
+        .setCategory(NotificationCompat.CATEGORY_CALL)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setTimeoutAfter(CallRingingService.CALL_RING_TIMEOUT_MS)
+        .setWhen(System.currentTimeMillis())
+        .setFullScreenIntent(pendingIntent, true)
+        .setDeleteIntent(dismissPendingIntent)
+        .addAction(0, context.getString(R.string.reject), dismissPendingIntent)
+        .setAutoCancel(true)
+        .build()
 }
 
 fun sendEventNotification(
@@ -464,8 +396,10 @@ fun sendEventNotification(
                 PendingIntent.FLAG_IMMUTABLE
             )
 
-        val notificationBuilder = NotificationCompat.Builder(this, MessagingService.CHANNEL_INBOX_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+        val notificationBuilder = NotificationCompat.Builder(
+            this,
+            NotificationChannelManager.CHANNEL_INBOX_ID
+        ).setSmallIcon(R.drawable.ic_notification)
             .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
             .setColor(ContextCompat.getColor(context, R.color.brand))
             .setContentTitle(title)
@@ -590,7 +524,7 @@ fun createCircleMarkerWithLabel(
     val baseline = 29f * unit - (textPaint.ascent() + textPaint.descent()) / 2
     canvas.drawText(label, 33f * unit, baseline, textPaint)
 
-    return BitmapDrawable(context.resources, bitmap)
+    return bitmap.toDrawable(context.resources)
 }
 
 @Suppress("NOTHING_TO_INLINE")
@@ -1098,7 +1032,7 @@ fun rememberBottomNavInsets(): Dp {
         }
     }
 
-    return if (customNavHeightDp > 0.dp) customNavHeightDp else systemBottomInset
+    return maxOf(customNavHeightDp, systemBottomInset)
 }
 
 fun String.toRegexOrNull() = takeIf { it.isNotBlank() }?.toRegex()

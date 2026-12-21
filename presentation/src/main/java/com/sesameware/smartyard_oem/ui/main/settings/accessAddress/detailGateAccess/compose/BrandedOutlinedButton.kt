@@ -13,6 +13,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.TextStyle
@@ -52,7 +53,9 @@ fun BrandedOutlinedButton(
                 .height(57.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, brandColor),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = brandColor)
+            colors = ButtonDefaults.outlinedButtonColors(
+                backgroundColor = Color.Transparent,
+                contentColor = brandColor)
         ) {
             Text(text = title)
         }

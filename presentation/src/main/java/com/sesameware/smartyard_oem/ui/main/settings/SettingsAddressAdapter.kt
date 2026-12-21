@@ -80,8 +80,10 @@ class SettingsAddressAdapter(
                 binding.cbWifi.isVisible = false
                 binding.cbCall.isVisible = false
                 binding.cbEye.isVisible = false
-                binding.cbMonitor.isVisible = false
+                binding.cbIptv.isVisible = false
                 binding.cbKey.isVisible = false
+                binding.cbCtv.isVisible = false
+                binding.cbGsm.isVisible = false
                 val availableServices = item.availableServices
                 availableServices.forEach { service ->
                     Timber.d("debug_dmm service.name: ${service.icon}")
@@ -89,16 +91,20 @@ class SettingsAddressAdapter(
                         Services.Internet.value -> configServiceIndicator(binding.cbWifi, Services.Internet, item)
                         Services.Phone.value -> configServiceIndicator(binding.cbCall, Services.Phone, item)
                         Services.Cctv.value -> configServiceIndicator(binding.cbEye, Services.Cctv, item)
-                        Services.Iptv.value -> configServiceIndicator(binding.cbMonitor, Services.Iptv, item)
+                        Services.Iptv.value -> configServiceIndicator(binding.cbIptv, Services.Iptv, item)
                         Services.Domophone.value -> isKey = configServiceIndicator(binding.cbKey, Services.Domophone, item)
+                        Services.Ctv.value -> configServiceIndicator(binding.cbCtv, Services.Ctv, item)
+                        Services.Gsm.value -> configServiceIndicator(binding.cbGsm, Services.Gsm, item)
                     }
                 }
             } else {
                 configServiceIndicator(binding.cbWifi, Services.Internet, item)
                 configServiceIndicator(binding.cbCall, Services.Phone, item)
                 configServiceIndicator(binding.cbEye, Services.Cctv, item)
-                configServiceIndicator(binding.cbMonitor, Services.Iptv, item)
+                configServiceIndicator(binding.cbIptv, Services.Iptv, item)
                 isKey = configServiceIndicator(binding.cbKey, Services.Domophone, item)
+                configServiceIndicator(binding.cbCtv, Services.Ctv, item)
+                configServiceIndicator(binding.cbGsm, Services.Gsm, item)
             }
 
             binding.llLcab.setOnClickListener {

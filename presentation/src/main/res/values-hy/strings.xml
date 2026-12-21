@@ -8,7 +8,7 @@
     <string name="app_message">Թարմացնե՞լ հավելվածը։</string>
     <string name="default_notification_channel_id">channel_inbox</string>
     <string name="widget_title">Խելացի բակ</string>
-    <string name="privacy_policy"></string>
+    <string name="privacy_policy" />
 
     <!-- Настройки -->
     <string name="setting_dialog_exit_caption">Հավելվածից դուրս գալ</string>
@@ -235,8 +235,11 @@
 
     <!-- Web View -->
     <string name="web_bottom_back">Հետ</string>
-    <string name="sound">Ձայն</string>
-    <string name="choose_sound">Ընտրել ձայն</string>
+
+    <string name="notification_sound">Ծանուցումների մեղեդի</string>
+    <string name="notification_settings">Ծանուցումների կարգավորումներ</string>
+    <string name="choose_notification_sound">Ընտրել ծանուցման ձայն</string>
+    <string name="choose_ringtone">Ընտրել զանգի մեղեդի</string>
     <string name="next">Հաջորդը</string>
     <string name="save">Պահպանել</string>
     <string name="chat_no_contract">(Պայմանագրի համարը բացակայում է)</string>
@@ -268,7 +271,7 @@
     <string name="burger_common_settings_title">Ընդհանուր կարգավորումներ</string>
     <string name="burger_call_support_button">Զանգել տեխնիկական աջակցությանը</string>
     <string name="burger_call_support_by_phone">Զանգահարել %s</string>
-    <string name="burger_call_support_hardcoded_phone" translatable="false"> </string>
+
 
     <!-- Городские камеры  -->
     <string name="city_cameras_title">Քաղաքային տեսախցիկներ</string>
@@ -395,8 +398,6 @@
         ]]>
     </string>
 
-    <string name="channel_inbox_title">Հաղորդագրություններ</string>
-    <string name="channel_calls_title">Մուտքային զանգեր</string>
     <string name="event_log_pause">Դադար</string>
     <string name="event_log_playing">Տեսանյութ</string>
     <string name="event_log_screenshot">Իրադարձության կադր</string>
@@ -510,12 +511,14 @@
     <string name="title_common_settings">Ընդհանուր կարգավորումներ</string>
     <string name="user_name_sample">Ալեքսեև Վ.Բ.</string>
     <string name="user_phone_sample" translatable="false">+7 (912) 345-67-82</string>
-    <string name="title_notifications">Ծանուցումներ</string>
+    <string name="title_notifications">Ծանուցումներ և զանգեր</string>
     <string name="title_theme">Թեմա</string>
     <string name="item_theme_system_default">Համակարգային</string>
     <string name="item_theme_light">Բաց</string>
     <string name="item_theme_dark">Մուգ</string>
     <string name="title_call_ringtone">Մուտքային զանգի մեղեդի</string>
+    <string name="vibration_call">Մուտքային զանգերի թրթռում</string>
+    <string name="vibration_notification">Ծանուցումների թրթռում</string>
     <string name="receive_notifications">Ստանալ ծանուցումներ</string>
     <string name="lack_funds_notifications">Տեղեկացնել անբավարար միջոցների մասին</string>
     <string name="balance_notify_near_zero">Ուղարկել ծանուցում, երբ հաշվեկշիռը մոտենում է զրոյին</string>
@@ -630,4 +633,6 @@
     <!-- Период действия -->
     <string name="period_from">սկսած՝ %s </string>
     <string name="period_to">մինչև՝ %s</string>
+    <string name="sound_type_silent">Անձայն</string>
+    <string name="sound_type_default">Կանխադրված - %1$s</string>
 </resources>

@@ -4,10 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,8 +23,8 @@ import com.sesameware.domain.model.response.LprsVersion
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.AccessAddressViewModel
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.AccessType
+import com.sesameware.smartyard_oem.ui.rememberBottomNavInsets
 
-// Модель для объединения данных в один список
 sealed class GateAccessItemData {
     data class LicensePlate(val number: String, val countryCode: String, val validFrom: String?, val validTo: String?, val watcherId: Int?) : GateAccessItemData()
     data class Phone(val phoneNumber: String) : GateAccessItemData()
@@ -90,8 +87,8 @@ fun DetailGateAccessScreen(
                 )
             }
 
-            val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 20.dp + bottomInset)
+            val bottomInset = rememberBottomNavInsets()
+            val contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 8.dp + bottomInset)
             val state = rememberLazyListState(initialFirstVisibleItemIndex = initialPosition)
             LazyColumn(
                 state = state,

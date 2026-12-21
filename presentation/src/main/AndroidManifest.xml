@@ -13,20 +13,24 @@
         android:required="false" />
     <uses-feature
         android:name="android.hardware.nfc"
-        android:required="false"/>
+        android:required="false" />
 
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE"
-        tools:node="remove" />
+    <!-- Permissions for incoming call. DO NOT TOUCH!!! -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
+        tools:ignore="ForegroundServicesPolicy" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"
+        tools:ignore="FullScreenIntentPolicy" />
+
+
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_CAMERA"
         tools:node="remove" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"
         tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL"
-        tools:node="remove" />
+
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
         tools:node="remove" />
@@ -42,7 +46,6 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28"
         tools:ignore="ScopedStorage" /> <!-- Needed for full screen intent in notifications -->
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission
         android:name="android.permission.WAKE_LOCK"
         tools:remove="android:maxSdkVersion" />
@@ -76,12 +79,12 @@
         android:screenOrientation="portrait"
         android:supportsRtl="true"
         android:theme="@style/AppTheme.Launcher">
-
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false" />
 
-        <profileable android:shell="true"
+        <profileable
+            android:shell="true"
             tools:targetApi="29" />
 
         <activity
@@ -89,8 +92,8 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:turnScreenOn="true"
-            android:theme="@style/Theme.Transparent" />
+            android:theme="@style/Theme.Transparent"
+            android:turnScreenOn="true" />
 
         <service
             android:name=".ui.widget.WidgetService"
@@ -177,6 +180,18 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name=".ui.call.CallNotificationDismissReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <service
+            android:name=".ui.call.CallRingingService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="phoneCall" />
+
     </application>
 
 </manifest>

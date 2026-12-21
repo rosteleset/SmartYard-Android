@@ -8,7 +8,7 @@ internal open class FlussonicMediaResolver : MediaResolver {
         val base = camera.url.trim()
         val token = camera.token.trim()
         return if (timestampMs == null) CCTVReadySources(
-            whepUrl = "$base/whep?token=$token", llHlsUrl = "$base/llhls.m3u8?token=$token",
+            whepUrl = "$base/whep?token=$token", llHlsUrl = "$base/index.ll.m3u8?token=$token",
             hlsUrl = "$base/index.m3u8?token=$token"
         ) else CCTVReadySources(hlsUrl = "$base/index-${Math.floorDiv(timestampMs, 1000)}-$durationSec.m3u8?token=$token")
     }

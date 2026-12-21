@@ -4,27 +4,29 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.RingtoneManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.sesameware.data.DataModule
+import com.sesameware.data.prefs.PreferenceStorage
+import com.sesameware.domain.interactors.AuthInteractor
+import com.sesameware.domain.interfaces.NotificationChannelManager
+import com.sesameware.domain.interfaces.SoundSettingsRepository
+import com.sesameware.domain.model.PushCallData
+import com.sesameware.lib.toTimeStamp
+import com.sesameware.smartyard_oem.ui.call.IncomingCallActivity.Companion.NOTIFICATION_ID
+import com.sesameware.smartyard_oem.ui.common.sound.toPlayableUri
+import com.sesameware.smartyard_oem.ui.main.MainActivity
+import com.sesameware.smartyard_oem.ui.main.notification.NotificationFragment.Companion.BROADCAST_ACTION_NOTIF
+import com.sesameware.smartyard_oem.ui.main.pay.PayAddressFragment.Companion.BROADCAST_PAY_UPDATE
+import com.sesameware.smartyard_oem.ui.sendCallNotification
+import com.sesameware.smartyard_oem.ui.sendEventNotification
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import com.sesameware.data.prefs.PreferenceStorage
-import com.sesameware.domain.interactors.AuthInteractor
-import com.sesameware.domain.model.PushCallData
-import com.sesameware.lib.toTimeStamp
-import com.sesameware.smartyard_oem.ui.SoundChooser
-import com.sesameware.smartyard_oem.ui.call.IncomingCallActivity.Companion.NOTIFICATION_ID
-import com.sesameware.smartyard_oem.ui.main.MainActivity
-import com.sesameware.smartyard_oem.ui.main.notification.NotificationFragment.Companion.BROADCAST_ACTION_NOTIF
-import com.sesameware.smartyard_oem.ui.main.pay.PayAddressFragment.Companion.BROADCAST_PAY_UPDATE
-import com.sesameware.smartyard_oem.ui.sendCallNotification
-import com.sesameware.smartyard_oem.ui.sendEventNotification
 import org.threeten.bp.Instant
 import org.threeten.bp.LocalDateTime
 import org.threeten.bp.ZoneId
@@ -37,6 +39,7 @@ class MessagingService : RuStoreMessagingService(), KoinComponent {
     private val preferenceStorage: PreferenceStorage by inject()
     private val mInteractor: AuthInteractor by inject()
     private val moshi: Moshi by inject()
+    private val soundRepo: SoundSettingsRepository by inject()
     private val context: Context get() = this
 
     private val TAG = "notification"
@@ -199,10 +202,9 @@ class MessagingService : RuStoreMessagingService(), KoinComponent {
         preferenceStorage.notificationData.addInboxNotification(preferenceStorage)
         val notId = preferenceStorage.notificationData.currentInboxId
 
-        val tone = SoundChooser.getChosenTone(this, RingtoneManager.TYPE_NOTIFICATION, null, preferenceStorage)
-        val soundUri = tone.uri
-
+        val soundUri = soundRepo.getValidatedSound(isCall = false).toPlayableUri()
         Timber.d("debug_dmm soundUri: $soundUri")
+        val vibrate = soundRepo.isVibrationEnabled(isCall = false)
 
         val intent = Intent(this, MainActivity::class.java)
         intent.action = Intent.ACTION_MAIN
@@ -228,26 +230,28 @@ class MessagingService : RuStoreMessagingService(), KoinComponent {
                 intent,
                 PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-        val notificationBuilder = NotificationCompat.Builder(this, CHANNEL_INBOX_ID)
-            .setSmallIcon(R.drawable.ic_notification)
+        val notificationBuilder = NotificationCompat.Builder(
+            this,
+            NotificationChannelManager.CHANNEL_INBOX_ID
+        ).setSmallIcon(R.drawable.ic_notification)
             .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
+            .setColor(ContextCompat.getColor(context, R.color.brand))
             .setContentTitle(title)
             .setContentText(message)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setSound(soundUri)  // используется для Андроид версии ниже 8.0
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
+            .setSound(soundUri)
+            .apply {
+                if (vibrate) setDefaults(NotificationCompat.DEFAULT_VIBRATE)
+            }
 
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-
         notificationManager.notify(notId, notificationBuilder.build())
     }
 
     companion object {
-        const val CHANNEL_INBOX_ID = "channel_inbox"
-        const val CHANNEL_CALLS_ID_OLD = "channel_calls"
-        const val CHANNEL_CALLS_ID = "channel_calls_new"
         const val NOTIFICATION_MESSAGE_ID = "messageId"
         const val NOTIFICATION_MESSAGE_TYPE = "messageType"
         const val NOTIFICATION_BADGE = "badge"

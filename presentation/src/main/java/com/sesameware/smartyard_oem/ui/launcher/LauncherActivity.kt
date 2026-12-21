@@ -1,8 +1,5 @@
 package com.sesameware.smartyard_oem.ui.launcher
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -13,7 +10,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.sesameware.smartyard_oem.CommonActivity
 import com.sesameware.smartyard_oem.EventObserver
 import com.sesameware.smartyard_oem.MessagingService
-import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.ui.onboarding.OnboardingActivity
 import com.sesameware.smartyard_oem.ui.reg.RegistrationActivity
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -37,8 +33,6 @@ class LauncherActivity : CommonActivity() {
         super.onCreate(savedInstanceState)
 
         fragmentHasHeader = true
-
-        createNotificationChannels()
 
         mViewModel.launchDestination.observe(
             this,
@@ -68,34 +62,5 @@ class LauncherActivity : CommonActivity() {
         }
         startActivity(regIntent)
         finish()
-    }
-
-    private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-
-            val channelMessages = NotificationChannel(
-                MessagingService.CHANNEL_INBOX_ID,
-                this.getString(R.string.channel_inbox_title),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            }
-            notificationManager.createNotificationChannel(channelMessages)
-
-            // remove the old call channel
-            notificationManager.deleteNotificationChannel(MessagingService.CHANNEL_CALLS_ID_OLD)
-
-            val channelCalls = NotificationChannel(
-                MessagingService.CHANNEL_CALLS_ID,
-                this.getString(R.string.channel_calls_title),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setShowBadge(false)
-            }
-
-            notificationManager.createNotificationChannel(channelCalls)
-        }
     }
 }

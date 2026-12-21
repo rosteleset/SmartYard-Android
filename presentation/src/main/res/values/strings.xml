@@ -7,7 +7,7 @@
     <string name="app_message">Обновить приложение?</string>
     <string name="default_notification_channel_id">channel_inbox</string>
     <string name="widget_title">Умный двор</string>
-    <string name="privacy_policy"></string>
+    <string name="privacy_policy" />
 
     <!-- Настройки -->
     <string name="setting_dialog_exit_caption">Выход из приложения</string>
@@ -37,7 +37,7 @@
     <string name="reg_back_to_providers">Вернуться к выбору провайдера</string>
 
     <!-- Регистрация код из смс-->
-    <string name="reg_sms_code_tel">Введите код из СМС,\nотправленный на номер +%1$s</string>
+    <string name="reg_sms_code_tel">Введите код из СМС, отправленный\nна номер +%1$s</string>
     <string name="reg_flash_call_code_tel">
         Нам необходимо убедиться\nчто номер +%1$s действительно ваш.\n
         Вам нужно отклонить входящий вызов и ввести последние 4 цифры его номера
@@ -223,20 +223,22 @@
     <string name="pay_title_dialog">Пополнить баланс</string>
     <string name="googlepay_button_content_description">Google Pay</string>
     <string name="buy_with_googlepay_button_content_description">Buy with Google Pay</string>
-    <string name="googlepay_status_unavailable" translatable="false">Unfortunately, Google Pay is not available on this phone.</string>
-    <string name="googlepay_status_checking" translatable="false">Checking if Google Pay is available...</string>
-    <string name="payments_show_name" translatable="false">Successfully received payment data for %s!</string>
-    <string name="payments_error" translatable="false">Google Play Result Error</string>
-    <string name="payments_error_1" translatable="false">Оплата отменена.</string>
-    <string name="payments_error_2" translatable="false">Сумма должна быть больше 0.</string>
-    <string name="payments_error_3" translatable="false">Вы не завершили оплату.</string>
+    <string name="googlepay_status_unavailable">Unfortunately, Google Pay is not available on this phone.</string>
+    <string name="googlepay_status_checking">Checking if Google Pay is available...</string>
+    <string name="payments_show_name">Successfully received payment data for %s!</string>
+    <string name="payments_error">Google Play Result Error</string>
+    <string name="payments_error_1">Оплата отменена.</string>
+    <string name="payments_error_2">Сумма должна быть больше 0.</string>
+    <string name="payments_error_3">Вы не завершили оплату.</string>
     <string name="pay_web_title">Оплата</string>
 
     <!-- Web View -->
     <string name="web_bottom_back">Назад</string>
 
-    <string name="sound">Звук</string>
-    <string name="choose_sound">Выбрать звук</string>
+    <string name="notification_sound">Мелодия уведомлений</string>
+    <string name="notification_settings">Настройки уведомлений</string>
+    <string name="choose_notification_sound">Выбрать звук уведомлений</string>
+    <string name="choose_ringtone">Выбрать мелодию звонка</string>
     <string name="next">Далее</string>
     <string name="save">Сохранить</string>
     <string name="chat_no_contract">(Номер договора отсутствует)</string>
@@ -395,8 +397,6 @@
         ]]>
     </string>
 
-    <string name="channel_inbox_title">Сообщения</string>
-    <string name="channel_calls_title">Входящие звонки</string>
     <string name="event_log_pause">Пауза</string>
     <string name="event_log_playing">Видео</string>
     <string name="event_log_screenshot">Кадр события</string>
@@ -510,12 +510,14 @@
     <string name="title_common_settings">Общие настройки</string>
     <string name="user_name_sample">Алексеев В.Б.</string>
     <string name="user_phone_sample" translatable="false">+7 (912) 345-67-82</string>
-    <string name="title_notifications">Уведомления</string>
+    <string name="title_notifications">Уведомления и звонки</string>
     <string name="title_theme">Тема</string>
     <string name="item_theme_system_default">Системная</string>
     <string name="item_theme_light">Светлая</string>
     <string name="item_theme_dark">Темная</string>
     <string name="title_call_ringtone">Мелодия входящих звонков</string>
+    <string name="vibration_call">Вибрация входящих звонков</string>
+    <string name="vibration_notification">Вибрация уведомлений</string>
     <string name="receive_notifications">Получать уведомления</string>
     <string name="lack_funds_notifications">Оповестить о недостатке средств</string>
     <string name="balance_notify_near_zero">Прислать уведомление, когда баланс приблизится к нулю</string>
@@ -632,4 +634,6 @@
     <!-- Период действия -->
     <string name="period_from">с: %s</string>
     <string name="period_to">по: %s</string>
+    <string name="sound_type_silent">Без звука</string>
+    <string name="sound_type_default">По умолчанию - %1$s</string>
 </resources>

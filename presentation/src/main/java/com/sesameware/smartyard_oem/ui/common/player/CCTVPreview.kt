@@ -1,6 +1,5 @@
 package com.sesameware.smartyard_oem.ui.common.player
 
-import android.os.Parcelable
 import com.bumptech.glide.Priority
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.data.DataFetcher
@@ -10,21 +9,32 @@ import com.bumptech.glide.load.model.MultiModelLoaderFactory
 import com.bumptech.glide.signature.ObjectKey
 import com.sesameware.domain.interactors.CCTVInteractor
 import com.sesameware.domain.model.response.CCTVData
-import kotlinx.coroutines.*
-import kotlinx.parcelize.Parcelize
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.nio.ByteBuffer
 import java.security.MessageDigest
-import timber.log.Timber
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.TimeZone
 
 /** Logical identity, never a one-use session URL. toString is safe for Glide diagnostics. */
-@Parcelize
-class CCTVPreview(val camera: CCTVData, val timestampMs: Long? = null, val timeZone: String = "UTC") : Parcelable {
-    val cacheKey: String get() = MessageDigest.getInstance("SHA-256").digest(
-        "${camera.serverType}|${camera.id}|${camera.url.trim()}|${camera.token.trim()}|${camera.previewCacheTimestamp}|$timestampMs|$timeZone".toByteArray()
-    ).joinToString("") { "%02x".format(it) }
+class CCTVPreview(val camera: CCTVData, val timestampMs: Long? = null, val timeZone: String = "UTC") {
+    val cacheKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        MessageDigest.getInstance("SHA-256").digest(
+            "${camera.serverType}|${camera.id}|${camera.url.trim()}|${camera.token.trim()}|${camera.previewCacheTimestamp}|$timestampMs|$timeZone".toByteArray()
+        ).joinToString("") { "%02x".format(it) }
+    }
     override fun equals(other: Any?) = other is CCTVPreview && cacheKey == other.cacheKey
     override fun hashCode() = cacheKey.hashCode()
-    override fun toString() = "CCTVPreview($cacheKey)"
+    override fun toString() = "CCTVPreview(camera=${camera.id}, timestampMs=$timestampMs, " +
+        "timeZone=${TimeZone.getTimeZone(timeZone).id}, key=${cacheKey.take(12)})"
 }
 
 /** Resolution and byte download form one cancellable fetch; Glide caches by logical identity. */
@@ -34,10 +44,16 @@ class CCTVPreviewModelLoader(private val interactor: CCTVInteractor) : ModelLoad
         ModelLoader.LoadData(ObjectKey(model.cacheKey), object : DataFetcher<ByteBuffer> {
             private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             @Volatile private var stream: ByteBuffer? = null
+            @Volatile private var started = System.nanoTime()
+            private val identity = "camera=${model.camera.id} server=${model.camera.serverType} timestampMs=${model.timestampMs} " +
+                "timeZone=${TimeZone.getTimeZone(model.timeZone).id} key=${model.cacheKey.take(12)}"
+            private fun elapsedMs() = (System.nanoTime() - started) / 1_000_000
             override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in ByteBuffer>) {
+                started = System.nanoTime()
+                Timber.tag("CCTVPreview").d("FETCH start %s elapsedMs=%s size=%sx%s", identity, elapsedMs(), width, height)
                 scope.launch {
+                    var stage = "repository"
                     try {
-                        Timber.tag("CCTVPreview").d("FETCH start camera=%s server=%s key=%s size=%sx%s", model.camera.id, model.camera.serverType, model.cacheKey.take(12), width, height)
                         val bytes = interactor.loadPreview(model.camera, model.timestampMs, model.timeZone)
                         val kind = when {
                             bytes.size >= 8 && String(bytes, 4, 4, Charsets.US_ASCII) == "ftyp" -> "MP4"
@@ -47,24 +63,31 @@ class CCTVPreviewModelLoader(private val interactor: CCTVInteractor) : ModelLoad
                             bytes.firstOrNull() == '{'.code.toByte() -> "JSON"
                             else -> "UNKNOWN"
                         }
-                        Timber.tag("CCTVPreview").d("FETCH received camera=%s bytes=%s kind=%s", model.camera.id, bytes.size, kind)
+                        Timber.tag("CCTVPreview").d("FETCH received %s elapsedMs=%s bytes=%s kind=%s", identity, elapsedMs(), bytes.size, kind)
                         ensureActive()
+                        stage = "delivery"
                         val input = ByteBuffer.wrap(bytes)
                         stream = input
                         ensureActive()
                         callback.onDataReady(input)
+                        // Delivery to Glide is not confirmation that image decoding succeeded.
+                        Timber.tag("CCTVPreview").d("FETCH delivered %s elapsedMs=%s bytes=%s kind=%s", identity, elapsedMs(), bytes.size, kind)
                     } catch (e: CancellationException) {
-                        Timber.tag("CCTVPreview").d("FETCH cancelled camera=%s", model.camera.id)
+                        Timber.tag("CCTVPreview").d("FETCH cancelled stage=%s %s elapsedMs=%s", stage, identity, elapsedMs())
                         throw e
                     } catch (e: Exception) {
-                        Timber.tag("CCTVPreview").w("FETCH failed camera=%s error=%s cause=%s", model.camera.id, e.javaClass.simpleName, e.cause?.javaClass?.simpleName)
+                        Timber.tag("CCTVPreview").w("FETCH failed stage=%s %s elapsedMs=%s active=%s %s", stage, identity, elapsedMs(), isActive, e.previewFailureSummary())
                         if (isActive) callback.onLoadFailed(java.io.IOException("Camera preview unavailable"))
                     }
                 }
             }
-            override fun cleanup() { scope.cancel(); stream = null }
+            override fun cleanup() {
+                Timber.tag("CCTVPreview").d("FETCH cleanup %s elapsedMs=%s hasBuffer=%s", identity, elapsedMs(), stream != null)
+                scope.cancel()
+                stream = null
+            }
             override fun cancel() {
-                Timber.tag("CCTVPreview").d("FETCH cancel requested camera=%s", model.camera.id)
+                Timber.tag("CCTVPreview").d("FETCH cancel requested %s elapsedMs=%s", identity, elapsedMs())
                 scope.cancel()
             }
             override fun getDataClass() = ByteBuffer::class.java
@@ -76,4 +99,34 @@ class CCTVPreviewModelLoader(private val interactor: CCTVInteractor) : ModelLoad
             CCTVPreviewModelLoader(interactor)
         override fun teardown() = Unit
     }
+}
+
+/** Only types and allowlisted media categories: never log Throwable messages or stack traces. */
+private fun Throwable.previewFailureSummary(): String {
+    val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    val chain = mutableListOf<String>()
+    var current: Throwable? = this
+    while (current != null && chain.size < 8 && seen.add(current)) {
+        val error = current
+        val category = when (error) {
+            is CancellationException -> "CANCELLED"
+            is java.net.SocketTimeoutException -> "TIMEOUT"
+            is java.net.UnknownHostException -> "DNS"
+            is javax.net.ssl.SSLException -> "TLS"
+            is java.net.ConnectException -> "CONNECT"
+            is java.io.IOException -> "IO"
+            is IllegalArgumentException -> "ARGUMENT"
+            else -> "OTHER"
+        }
+        val media = if (error is com.sesameware.domain.model.response.CCTVMediaFailure) {
+            val safeStage = when (error.stage) {
+                "parameters", "allocation", "JSON", "session URL", "transport", "body", "image", "image body" -> error.stage
+                else -> "OTHER"
+            }
+            ":mediaCategory=$safeStage:permanent=${error.permanent}:http=${error.status}"
+        } else ""
+        chain += "${error.javaClass.simpleName}:$category$media"
+        current = error.cause
+    }
+    return "causeChain=${chain.joinToString("->")}${if (current != null) "->TRUNCATED" else ""}"
 }

@@ -1,5 +1,14 @@
 ## History of major changes
 
+### Version 1.0.130
+
+* Separate sound and vibration settings for incoming calls and notifications, with system-default and silent sound options.
+* More reliable incoming call ringing in the background, with volume-button silencing and automatic ringtone and vibration cleanup.
+* Fixed license plate editing after changing the country: invalid numbers can now be cleared or shortened.
+* Improved camera playback recovery and switching to backup streams; corrected Flussonic low-latency HLS URLs.
+* Improved camera preview loading, with support for redirected preview URLs.
+* More reliable camera carousel selection when switching between distant cameras.
+
 ### Version 1.0.129
 
 * More reliable camera playback: faster connection, smoother switching to backup streams, and better recovery after connection issues.

@@ -17,6 +17,7 @@ import com.google.android.exoplayer2.upstream.HttpDataSource
 import com.google.android.exoplayer2.util.MimeTypes
 import com.google.android.exoplayer2.video.VideoSize
 import com.sesameware.data.player.log.PlayerLogger
+import androidx.core.net.toUri
 
 abstract class BaseCCTVPlayer {
     open var isMuted: Boolean = true
@@ -62,7 +63,7 @@ open class DefaultCCTVPlayer(
     protected val callbacks: Callbacks? = null
 ) : BaseCCTVPlayer() {
 
-    override var isMuted: Boolean = false
+    override var isMuted: Boolean = true
         set(value) {
             field = value
             mPlayer?.volume = if (value) 0.0f else 1.0f
@@ -115,6 +116,7 @@ open class DefaultCCTVPlayer(
 
     override fun setMediaSource(mediaSource: MediaSource, enableSound: Boolean) {
         soundEnabled = enableSound
+        isMuted = true
         PlayerLogger.i("[EXO] SetMediaSource called")
         mPlayer?.setMediaSource(mediaSource)
     }
@@ -138,9 +140,14 @@ open class DefaultCCTVPlayer(
         doPlay: Boolean,
         enableSound: Boolean
     ) {
+        if (mediaUrl.isNullOrBlank()) {
+            PlayerLogger.w("[EXO] prepareMedia skipped: mediaUrl is null or blank")
+            return
+        }
         soundEnabled = enableSound
+        isMuted = true
         PlayerLogger.d("[EXO] Preparing media")
-        mPlayer?.setMediaItem(MediaItem.fromUri(Uri.parse(mediaUrl)))
+        mPlayer?.setMediaItem(MediaItem.fromUri(mediaUrl.toUri()))
         mPlayer?.prepare()
         mPlayer?.playWhenReady = doPlay
         if (seekMediaTo > 0) {
@@ -164,7 +171,7 @@ open class DefaultCCTVPlayer(
         PlayerLogger.i("[EXO] createPlayer called")
         val trackSelector = DefaultTrackSelector(context)
         val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(2000, 50000, 1500, 2000)
+            .setBufferDurationsMs(1000, 50000, 500, 1000)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
 
@@ -172,7 +179,6 @@ open class DefaultCCTVPlayer(
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             .build()
-        mPlayer?.volume = 0.0f
 //        if (BuildConfig.DEBUG) mPlayer?.addAnalyticsListener(EventLogger())
 
         mPlayer?.addListener(object : Player.Listener {

@@ -40,13 +40,28 @@ class HlsLoadErrorContext {
         }
         return false
     }
+
+    @Synchronized
+    internal fun isBadManifestRequest(exception: Throwable): Boolean {
+        var error: Throwable? = exception
+        while (error != null) {
+            if (error is HttpDataSource.InvalidResponseCodeException &&
+                dataTypes[error] == C.DATA_TYPE_MANIFEST &&
+                error.responseCode == 400
+            ) return true
+            error = error.cause
+        }
+        return false
+    }
 }
 
 private val UNSUPPORTED_MANIFEST_HTTP_CODES = setOf(404, 405, 410, 501)
 
 class FallbackMediaSourceFactory(
     private val baseHttpFactory: HttpDataSource.Factory = DefaultHttpDataSource.Factory()
-        .setConnectTimeoutMs(4000).setReadTimeoutMs(4000)
+        .setConnectTimeoutMs(5000)
+        .setReadTimeoutMs(12000)
+        .setAllowCrossProtocolRedirects(true)
 ) {
     fun createSource(
         primaryUrl: String,
@@ -115,9 +130,9 @@ class FallbackMediaSourceFactory(
                 loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo
             ): LoadErrorHandlingPolicy.FallbackSelection? {
                 loadErrorContext.record(loadErrorInfo)
-                // Do not mask a confirmed LL-HLS manifest rejection by excluding a
-                // location/track and silently trying another playlist.
-                if (isLowLatency && loadErrorContext.isUnsupportedManifest(loadErrorInfo.exception)) {
+                if (isLowLatency && (loadErrorContext.isUnsupportedManifest(loadErrorInfo.exception) ||
+                    loadErrorContext.isBadManifestRequest(loadErrorInfo.exception))
+                ) {
                     return null
                 }
                 return super.getFallbackSelectionFor(fallbackOptions, loadErrorInfo)
@@ -125,12 +140,11 @@ class FallbackMediaSourceFactory(
 
             override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
                 loadErrorContext.record(loadErrorInfo)
-                if (isLowLatency && loadErrorContext.isUnsupportedManifest(loadErrorInfo.exception)) {
+                if (isLowLatency && (loadErrorContext.isUnsupportedManifest(loadErrorInfo.exception) ||
+                    loadErrorContext.isBadManifestRequest(loadErrorInfo.exception))
+                ) {
                     return C.TIME_UNSET
                 }
-                // Do not replay an entry whose open failed. After a successful open,
-                // even a load still keyed by the entry URI safely reuses the session.
-                // Child playlists/segments always keep the normal ExoPlayer retry policy.
                 if (oneUseInitialUrl && loadErrorInfo.loadEventInfo.dataSpec.uri == initial &&
                     sessionUri.get() == null) return C.TIME_UNSET
                 return super.getRetryDelayMsFor(loadErrorInfo)

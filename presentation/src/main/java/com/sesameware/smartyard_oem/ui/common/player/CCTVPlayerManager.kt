@@ -95,7 +95,6 @@ class CCTVPlayerManager(
         playerLogContainerId: Int
     ) {
         detach()
-        StreamFallbackCache.init(preferenceStorage)
 
         this.lifecycleOwner = lifecycleOwner
         this.playerView = playerView
@@ -131,10 +130,17 @@ class CCTVPlayerManager(
             onToggleMute = { coord.setMuted(!coord.isMuted) }
         ).also { uiRenderer = it }
 
-        if (!config.requiresFreshHlsUrl &&
+        val shouldUseWebRtc = !config.requiresFreshHlsUrl &&
             config.whepUrl.isNotBlank() &&
             !StreamFallbackCache.isWhepFailed(config.whepUrl.toUri())
-        ) {
+
+        if (shouldUseWebRtc) {
+            playerView.prepareWebRtcSurface()
+        } else {
+            playerView.prepareHlsSurface()
+        }
+
+        if (shouldUseWebRtc) {
             webRtc.initRenderer(playerView.binding.webRtcView) { ratio ->
                 coord.updateAspectRatio(ratio)
             }

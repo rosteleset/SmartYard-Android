@@ -2,6 +2,7 @@ package com.sesameware.smartyard_oem.ui.main.address.cctv_video
 
 import android.graphics.Bitmap
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import androidx.core.view.isVisible
@@ -17,10 +18,11 @@ import timber.log.Timber
 import com.sesameware.domain.model.response.CCTVData
 import com.sesameware.smartyard_oem.R
 import com.sesameware.smartyard_oem.databinding.ItemCctvOnlinePreviewBinding
+import com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
 
 /** Only previews are recycled. The fragment owns the one live player and its controls. */
 class CctvOnlineTabPlayerAdapter(
-    private val previewUrlProvider: (CCTVData) -> com.sesameware.smartyard_oem.ui.common.player.CCTVPreview
+    private val previewUrlProvider: (CCTVData) -> CCTVPreview
 ) : RecyclerView.Adapter<CctvOnlineTabPlayerViewHolder>() {
     companion object {
         const val GEOMETRY = "fullscreen_geometry"
@@ -31,7 +33,7 @@ class CctvOnlineTabPlayerAdapter(
     var previewHeight = 0
     var fullscreen = false
 
-    fun previewRequest(camera: CCTVData, parent: android.view.View): RequestBuilder<Bitmap> =
+    fun previewRequest(camera: CCTVData, parent: View): RequestBuilder<Bitmap> =
         Glide.with(parent).asBitmap().load(previewUrlProvider(camera))
             .signature(ObjectKey(previewUrlProvider(camera).cacheKey))
             .override(previewWidth, previewHeight)

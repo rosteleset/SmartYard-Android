@@ -29,7 +29,7 @@ android {
     }
 
     // It must be in that order, otherwise google-services.json won't catch up.
-    flavorDimensions = ["market", "site"]
+    flavorDimensions = ["site", "market"]
 
     productFlavors {
         google {
@@ -46,10 +46,6 @@ android {
             dimension "market"
             buildConfigField "String", "PUSH_SERVICE", "\"rustore\""
         }
-
-        teledom {
-            dimension "site"
-        }
     }
     
     namespace 'com.sesameware.domain'
@@ -59,7 +55,7 @@ if (file('ext.gradle').exists()) {
     apply from: 'ext.gradle'
 }
 
-if (rootProject.clientDir != null) {
+if (file('flavors.gradle').exists()) {
     apply from: "flavors.gradle"
 }
 

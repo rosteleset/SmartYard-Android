@@ -7,7 +7,7 @@
     <string name="app_message">Қосымшаны жаңарту?</string>
     <string name="default_notification_channel_id">channel_inbox</string>
     <string name="widget_title">Ақылды аула</string>
-    <string name="privacy_policy"></string>
+    <string name="privacy_policy" />
 
     <!-- Настройки -->
     <string name="setting_dialog_exit_caption">Қосымшадан шығу</string>
@@ -237,8 +237,10 @@
     <!-- Web View -->
     <string name="web_bottom_back">Артқа</string>
 
-    <string name="sound">Дыбыс</string>
-    <string name="choose_sound">Дыбысты таңдаңыз</string>
+    <string name="notification_sound">Хабарландыру әуені</string>
+    <string name="notification_settings">Хабарландыру параметрлері</string>
+    <string name="choose_notification_sound">Хабарландыру дыбысын таңдау</string>
+    <string name="choose_ringtone">Қоңырау үнін таңдау</string>
     <string name="next">Келесі</string>
     <string name="save">Сақтау</string>
     <string name="chat_no_contract">(Шарттың нөмірі жоқ)</string>
@@ -270,7 +272,7 @@
     <string name="burger_common_settings_title">Жалпы параметрлер</string>
     <string name="burger_call_support_button">Техникалық қолдау қоңырауы</string>
     <string name="burger_call_support_by_phone">Қоңырау шалу %s</string>
-    <string name="burger_call_support_hardcoded_phone" translatable="false"> </string>
+
 
     <!-- Городские камеры  -->
     <string name="city_cameras_title">Қалалық камералар</string>
@@ -393,8 +395,6 @@
         ]]>
     </string>
 
-    <string name="channel_inbox_title">Хабарламалар</string>
-    <string name="channel_calls_title">Кіріс қоңыраулар</string>
     <string name="event_log_pause">Кідірту</string>
     <string name="event_log_playing">Бейне</string>
     <string name="event_log_screenshot">Оқиға кадры</string>
@@ -506,11 +506,13 @@
     <string name="title_common_settings">Жалпы параметрлер</string>
     <string name="user_name_sample">Алексеев В.Б.</string>
     <string name="user_phone_sample" translatable="false">+7 (912) 345-67-82</string>
-    <string name="title_notifications">Хабарламалар</string>
+    <string name="title_notifications">Хабарландырулар мен қоңыраулар</string>
     <string name="title_theme">Тақырыбы</string>
     <string name="item_theme_light">Жеңіл</string>
     <string name="item_theme_dark">Қараңғы</string>
     <string name="title_call_ringtone">Кіріс қоңырау үні</string>
+    <string name="vibration_call">Кіріс қоңырау дірілі</string>
+    <string name="vibration_notification">Хабарландыру дірілі</string>
     <string name="receive_notifications">Хабарламалар алу</string>
     <string name="lack_funds_notifications">Қаражаттың жетіспеушілігі туралы хабарлаңыз</string>
     <string name="balance_notify_near_zero">Баланс нөлге жақындаған кезде хабарлама жіберіңіз</string>
@@ -628,4 +630,6 @@
     <!-- Период действия -->
     <string name="period_from">бастап: %s</string>
     <string name="period_to">дейін: %s</string>
+    <string name="sound_type_silent">Дыбыссыз</string>
+    <string name="sound_type_default">Әдепкі - %1$s</string>
 </resources>

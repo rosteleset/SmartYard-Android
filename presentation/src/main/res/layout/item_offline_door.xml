@@ -21,19 +21,21 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:lines="1"
+        android:ellipsize="end"
         android:textColor="@color/accent"
         android:textSize="14sp"
+        android:layout_marginEnd="12dp"
         tools:text="Подъезд 1" />
 
     <TextView
         android:id="@+id/tv_door_code"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/background_radius_upper_blue"
         android:paddingHorizontal="12dp"
         android:paddingVertical="6dp"
         android:textColor="@color/accent"
-        android:textSize="16sp"
+        android:textSize="24sp"
         android:textStyle="bold"
         tools:text="99764" />
 

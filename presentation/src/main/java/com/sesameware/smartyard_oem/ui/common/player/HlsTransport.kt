@@ -204,18 +204,14 @@ class HlsTransport(
             return TransportEvent.RecoverableError(exception, isBehindLiveWindow = true)
         }
 
-        val cause = playbackException?.cause ?: exception
-        // Both ordinary and low-latency HLS retain manifest rejection classification.
-        // Unclassified loads and segment/key failures must never imply protocol rejection.
         if (loadErrorContext?.isUnsupportedManifest(exception) == true) {
             return TransportEvent.ProtocolUnsupported(exception)
         }
 
-        if (cause.isPermanentSslError()) {
+        if (exception.isPermanentSslError()) {
             return TransportEvent.Terminal(TerminalType.SSL)
         }
 
-        // UnknownHostException и временные сбои сети — НЕ терминальные, уходят на ретрай.
         return TransportEvent.RecoverableError(exception)
     }
 
@@ -230,6 +226,7 @@ class HlsTransport(
         val exo = playerViewProvider()?.player ?: return {}
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                exo.removeListener(this)
                 ready()
             }
         }

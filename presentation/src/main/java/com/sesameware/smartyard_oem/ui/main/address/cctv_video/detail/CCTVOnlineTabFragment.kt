@@ -2,6 +2,8 @@
 
 package com.sesameware.smartyard_oem.ui.main.address.cctv_video.detail
 
+import android.R.attr.clipToOutline
+import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -14,6 +16,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.content.ContentProviderCompat.requireContext
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -46,6 +49,8 @@ import com.sesameware.smartyard_oem.ui.main.player.log.PlayerLogFragment
 import com.sesameware.smartyard_oem.ui.removeBottomNavInsetsFromMargin
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.sharedStateViewModel
+import timber.log.Timber
+import kotlin.math.abs
 
 class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
     private var _binding: FragmentCctvOnlineTabBinding? = null
@@ -55,6 +60,7 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
     private var playerView: CCTVPlayerView? = null
     private var liveBinding: ItemLivePlayerBinding? = null
     private var playersAdapter: CctvOnlineTabPlayerAdapter? = null
+    private var playersLayoutManager: LinearLayoutManager? = null
     private var buttonsAdapter: CctvOnlineButtonsAdapter? = null
     private val playerSnap = PagerSnapHelper()
     private val buttonSnap = PagerSnapHelper()
@@ -103,6 +109,7 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
     private fun setupPlayers() {
         val adapter = CctvOnlineTabPlayerAdapter(viewModel::getLivePreviewUrl)
         playersAdapter = adapter
+        playersLayoutManager = binding.cctvPlayers.layoutManager as? LinearLayoutManager
         // Attach only after measurement: binding cards now would give them a 1px width.
         binding.cctvPlayers.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
@@ -116,8 +123,12 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
         binding.cctvPlayers.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
                 val current = _binding ?: return
-                current.cctvPlayers.post { movePlayerToSelection() }
-            }
+                val pos = current.cctvPlayers.getChildAdapterPosition(view)
+                if (pos == viewModel.chosenIndex.value) {
+                    current.cctvPlayers.post {
+                        if (_binding === current) movePlayerToSelection()
+                    }
+                }            }
             override fun onChildViewDetachedFromWindow(view: View) {
                 val current = _binding ?: return
                 val live = liveBinding ?: return
@@ -130,7 +141,13 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
         binding.cctvPlayers.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) carouselSelection.onUserDrag()
-                if (newState == RecyclerView.SCROLL_STATE_IDLE) selectSnappedCamera()
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    recyclerView.post {
+                        if (_binding != null && recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+                            onCarouselSettled()
+                        }
+                    }
+                }
             }
         })
         binding.cctvPlayers.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
@@ -184,11 +201,11 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
     private fun centerSelectedCamera() {
         val current = _binding ?: return
         val index = viewModel.chosenIndex.value ?: 0
+
         // Guard IDLE callbacks produced by cancelling an earlier smooth scroll.
-        carouselSelection.request(index)
         current.cctvPlayers.stopScroll()
-        (current.cctvPlayers.layoutManager as? LinearLayoutManager)
-            ?.scrollToPositionWithOffset(index, 0)
+        carouselSelection.request(index)
+        playersLayoutManager?.scrollToPositionWithOffset(index, 0)
     }
 
     private fun setupButtons() {
@@ -234,13 +251,28 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
     private fun onCameraButtonClick(index: Int) {
         val current = _binding ?: return
         if (playersAdapter?.items?.getOrNull(index) == null) return
-        carouselSelection.request(index)
+
         current.cctvPlayers.stopScroll()
+        carouselSelection.request(index)
         if (viewModel.chosenIndex.value != index) viewModel.chooseCamera(index)
         else updateSelectedButton()
+
+        val manager = playersLayoutManager
+        if (manager != null) {
+            val firstVisible = manager.findFirstVisibleItemPosition()
+            val lastVisible = manager.findLastVisibleItemPosition()
+            if (firstVisible != RecyclerView.NO_POSITION && lastVisible != RecyclerView.NO_POSITION) {
+                val anchor = (firstVisible + lastVisible) / 2
+                if (abs(index - anchor) > 2) {
+                    val jumpTo = if (index > anchor) index - 1 else index + 1
+                    manager.scrollToPositionWithOffset(jumpTo, 0)
+                }
+            }
+        }
         current.cctvPlayers.smoothScrollToPosition(index)
     }
 
+    @SuppressLint("NotifyDataSetChanged")
     private fun setupObservers() {
         viewModel.cameraList.observe(viewLifecycleOwner) { list ->
             // Scroll preloading alone does not warm a restored list before the first swipe.
@@ -306,15 +338,33 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
         else (current.cctvButtons.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(page, 0)
     }
 
-    private fun selectSnappedCamera() {
+    private fun onCarouselSettled() {
         if (_binding == null || changingFullscreen) return
-        val manager = binding.cctvPlayers.layoutManager as LinearLayoutManager
+        val manager = playersLayoutManager ?: return
         val view = playerSnap.findSnapView(manager) ?: return
         val index = manager.getPosition(view)
+        if (index == RecyclerView.NO_POSITION) return
+
+        val target = carouselSelection.pendingTarget
+        if (target != null && target != index) {
+            if (playersAdapter?.items?.getOrNull(target) != null) {
+                carouselSelection.acceptSnap(target)
+                manager.scrollToPositionWithOffset(target, 0)
+                binding.cctvPlayers.post {
+                    if (_binding != null && !changingFullscreen) movePlayerToSelection()
+                }
+                return
+            }
+
+            carouselSelection.onUserDrag()
+        }
+
         if (playersAdapter?.items?.getOrNull(index) == null) return
-        // PagerSnapHelper may still be finishing its correction at IDLE.
-        if (playerSnap.calculateDistanceToFinalSnap(manager, view)?.any { it != 0 } == true) return
-        if (!carouselSelection.acceptSnap(index)) return
+        selectSnappedCamera(index)
+    }
+
+    private fun selectSnappedCamera(index: Int) {
+        carouselSelection.acceptSnap(index)
         if (viewModel.chosenIndex.value != index) viewModel.chooseCamera(index)
         movePlayerToSelection()
     }
@@ -507,6 +557,7 @@ class CCTVOnlineTabFragment : Fragment(), ExitFullscreenListener {
         live?.zlOnline?.resetZoom()
     }
 
+    @SuppressLint("ChromeOsOnConfigurationChanged")
     override fun onConfigurationChanged(newConfig: Configuration) {
         fullscreenAnimator.finish()
         super.onConfigurationChanged(newConfig)

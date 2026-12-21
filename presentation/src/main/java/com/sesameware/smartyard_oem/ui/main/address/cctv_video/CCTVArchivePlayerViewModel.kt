@@ -62,6 +62,10 @@ class CCTVArchivePlayerViewModel(
     fun initialize(camera: CCTVData) {
         chosenCamera = camera
         trimmerPreviewUrl.value = CCTVPreview(camera)
+        Timber.tag("CCTVArchivePreview").d(
+            "initialize mode=%s currentPositionMs=%s serverTz=%s",
+            uiMode.value, currentPositionInMs, DataModule.serverTz
+        )
     }
 
     val requiresFreshHlsUrl: Boolean get() = cctvInteractor.playbackPolicy(chosenCamera) ==
@@ -161,6 +165,12 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun changeUIMode(mode: UiMode) {
+        Timber.tag("CCTVArchivePreview").d(
+            "changeUIMode from=%s to=%s currentPositionMs=%s playerInterval=%s serverTz=%s",
+            uiMode.value, mode, currentPositionInMs,
+            if (::mCurrentPlayerInterval.isInitialized) mCurrentPlayerInterval else null,
+            DataModule.serverTz
+        )
         uiMode.postValue(mode)
         videoLoaderVisible.postValue(Event(mode == UiMode.Play && videoLoaderVisibility))
         stopVideoPlay()
@@ -188,6 +198,13 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun changePlayerInterval(interval: TimeInterval) {
+        Timber.tag("CCTVArchivePreview").d(
+            "changePlayerInterval mode=%s previous=%s interval=%s currentPositionMs=%s unchanged=%s",
+            uiMode.value,
+            if (::mCurrentPlayerInterval.isInitialized) mCurrentPlayerInterval else null,
+            interval, currentPositionInMs,
+            ::mCurrentPlayerInterval.isInitialized && mCurrentPlayerInterval == interval
+        )
         if (::mCurrentPlayerInterval.isInitialized && mCurrentPlayerInterval == interval) return
         mCurrentPlayerInterval = interval
         currentPositionInMs = 0
@@ -199,6 +216,10 @@ class CCTVArchivePlayerViewModel(
     }
 
     private fun changeTrimmerInterval(interval: TimeInterval, reset: Boolean) {
+        Timber.tag("CCTVArchivePreview").d(
+            "changeTrimmerInterval mode=%s interval=%s reset=%s currentPositionMs=%s",
+            uiMode.value, interval, reset, currentPositionInMs
+        )
         changeTrimInterval.postValue(Event(TrimmerIntervalChangeData(interval, reset)))
         generateMaskUrls(interval, true)
         downloadThumbAt(0.0, interval)
@@ -219,18 +240,36 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun downloadThumbAt(per: Double, interval: TimeInterval) {
+        Timber.tag("CCTVArchivePreview").d(
+            "downloadThumbAt request mode=%s per=%s interval=%s serverTz=%s",
+            uiMode.value, per, interval, DataModule.serverTz
+        )
         thumbDebounce.doBlocking(per) { progress ->
             val time = interval.getTimeAtProgress(progress)
             val timestampMs = ZonedDateTime.of(time, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
-            trimmerPreviewUrl.postValue(CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz))
+            val preview = CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz)
+            trimmerPreviewUrl.postValue(preview)
+            Timber.tag("CCTVArchivePreview").d(
+                "downloadThumbAt publish(postValue) mode=%s timestampMs=%s keyPrefix=%s interval=%s progress=%s localTime=%s serverTz=%s inAvailableRanges=%s",
+                uiMode.value, timestampMs, preview.cacheKey.take(12), interval, progress,
+                time, DataModule.serverTz,
+                availableRanges.any { time >= it.startDate && time <= it.endDate }
+            )
         }
     }
 
     private fun generateMaskUrls(time: TimeInterval, trimMode: Boolean) {
         val range = getThumbnailRange(time, 5)
-        val urls = range.map {
-            val timestampMs = ZonedDateTime.of(it, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
-            CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz)
+        val urls = range.mapIndexed { index, localTime ->
+            val timestampMs = ZonedDateTime.of(localTime, ZoneId.of(DataModule.serverTz)).toInstant().toEpochMilli()
+            val preview = CCTVPreview(chosenCamera, timestampMs, DataModule.serverTz)
+            Timber.tag("CCTVArchivePreview").d(
+                "generateMaskUrls mode=%s uiMode=%s index=%s keyPrefix=%s timestampMs=%s localTime=%s serverTz=%s inAvailableRanges=%s interval=%s",
+                if (trimMode) UiMode.Trim else UiMode.Play, uiMode.value, index,
+                preview.cacheKey.take(12), timestampMs, localTime, DataModule.serverTz,
+                availableRanges.any { localTime >= it.startDate && localTime <= it.endDate }, time
+            )
+            preview
         }
         if (trimMode) {
             trimmerMaskUrls.postValue(urls)
@@ -287,6 +326,16 @@ class CCTVArchivePlayerViewModel(
     }
 
     fun setAvailableRanges(ranges: List<AvailableRange>) {
+        Timber.tag("CCTVArchivePreview").d(
+            "setAvailableRanges previousCount=%s count=%s serverTz=%s",
+            availableRanges.size, ranges.size, DataModule.serverTz
+        )
+        ranges.forEachIndexed { index, range ->
+            Timber.tag("CCTVArchivePreview").d(
+                "setAvailableRanges index=%s fromEpochSec=%s durationSec=%s start=%s end=%s",
+                index, range.from, range.duration, range.startDate, range.endDate
+            )
+        }
         availableRanges = ranges.toMutableList()
     }
 

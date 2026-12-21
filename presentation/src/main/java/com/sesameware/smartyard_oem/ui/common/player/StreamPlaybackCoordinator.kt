@@ -63,8 +63,6 @@ class StreamPlaybackCoordinator(
     }
 
     fun start(lifecycleOwner: LifecycleOwner, config: StreamSourceConfig) {
-        // Transports have already been prepared by CCTVPlayerManager.attach().
-        // Cancel previous collectors without releasing the renderer or the HLS player.
         availabilityJob?.cancel()
         availabilityJob = null
         playbackJob?.cancel()
@@ -132,8 +130,15 @@ class StreamPlaybackCoordinator(
         return if (canUseLlHls) Stage.LL_HLS else Stage.HLS
     }
 
+    private fun String.toCameraName(): String {
+        return this.substringBefore("/whep")
+            .substringAfterLast('/')
+    }
+
     private fun startAvailabilityProbe(owner: LifecycleOwner, cfg: StreamSourceConfig) {
-        if (cfg.requiresFreshHlsUrl) return
+        if (cfg.requiresFreshHlsUrl || cfg.hlsUrl.isBlank()) return
+        val name = cfg.whepUrl.toCameraName()
+        PlayerLogger.d("[CHK-HLS] probing manifest for $name")
         availabilityJob = owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 if (isTerminal || availabilityResolved || playbackRendered) return@repeatOnLifecycle
@@ -142,18 +147,21 @@ class StreamPlaybackCoordinator(
                     var attempt = 0
                     while (currentCoroutineContext().isActive && !availabilityResolved && !playbackRendered && !isTerminal) {
                         attempt++
-                        PlayerLogger.d("[CHK-HLS] attempt=$attempt/3")
+                        PlayerLogger.i("[CHK-HLS] attempt=$attempt/3")
                         val result = cctvInteractor.checkHlsManifest(cfg.hlsUrl)
                         if (!currentCoroutineContext().isActive || playbackRendered || isTerminal || availabilityResolved) {
                             return@collectLatest
                         }
                         val retryDelayMillis = when (result) {
                             HlsManifestAvailability.AVAILABLE -> {
+                                PlayerLogger.d("[CHK-HLS] manifest is AVAILABLE")
                                 availabilityResolved = true
                                 return@collectLatest
                             }
                             HlsManifestAvailability.UNAVAILABLE -> {
-                                triggerTerminal(TerminalType.UNAVAILABLE)
+                                if (stage == Stage.HLS) {
+                                    triggerTerminal(TerminalType.UNAVAILABLE)
+                                }
                                 return@collectLatest
                             }
                             HlsManifestAvailability.SSL_ERROR -> {
@@ -165,12 +173,16 @@ class StreamPlaybackCoordinator(
                             is HlsManifestAvailability.RETRY_AFTER -> result.delayMillis.coerceAtLeast(0L)
                         }
                         if (attempt >= 3) {
-                            PlayerLogger.w("[CHK-HLS] result=UNAVAILABLE type=RETRIES_EXHAUSTED attempt=$attempt/3")
-                            triggerTerminal(TerminalType.UNAVAILABLE)
+                            if (stage == Stage.HLS) {
+                                PlayerLogger.w("[CHK-HLS] result=UNAVAILABLE type=RETRIES_EXHAUSTED attempt=$attempt/3")
+                                triggerTerminal(TerminalType.UNAVAILABLE)
+                            } else {
+                                PlayerLogger.w("[CHK-HLS] probe exhausted while stage=$stage; keeping fallback alive")
+                            }
                             return@collectLatest
                         }
-                        PlayerLogger.d("[CHK-HLS] attempt=$attempt/3 delayMillis=$retryDelayMillis")
-                        delay(retryDelayMillis)
+                        PlayerLogger.i("[CHK-HLS] attempt=$attempt/3 delayMillis=$retryDelayMillis")
+                        delay(retryDelayMillis.milliseconds)
                     }
                 }
             }
@@ -219,6 +231,9 @@ class StreamPlaybackCoordinator(
                                 is TransportEvent.FirstFrameRendered -> {
                                     renderedInAttempt = true
                                     webRtcRetries = 0
+                                    if (cfg.whepUrl.isNotBlank()) {
+                                        StreamFallbackCache.markWhepSuccess(cfg.whepUrl.toUri())
+                                    }
                                     onFrameRendered(ActiveTransport.WEBRTC)
                                     true
                                 }
@@ -253,26 +268,25 @@ class StreamPlaybackCoordinator(
                         if (cfg.whepUrl.isNotBlank()) {
                             StreamFallbackCache.markWhepFailed(cfg.whepUrl.toUri())
                         }
-                        PlayerLogger.w("[FLOW] WebRTC fallback to HLS: reason=${fallbackReason.reason}")
+                        PlayerLogger.w("[FLOW] WebRTC fallback to HLS: reason=${fallbackReason?.reason}")
                         webRtcTransport.release()
                         stage = resolveHlsStage(cfg)
                         continue
                     }
 
-                    if (lastError != null) {
-                        if (!renderedInAttempt && webRtcRetries >= 2) {
-                            if (cfg.whepUrl.isNotBlank()) {
-                                StreamFallbackCache.markWhepFailed(cfg.whepUrl.toUri())
-                            }
-                            PlayerLogger.w("[FLOW] WebRTC failed 3 times without frame. Fallback to HLS")
-                            webRtcTransport.release()
-                            stage = resolveHlsStage(cfg)
-                            continue
+                    val error = lastError ?: IllegalStateException("WebRTC stream stopped unexpectedly")
+                    if (!renderedInAttempt && webRtcRetries >= 2) {
+                        if (cfg.whepUrl.isNotBlank()) {
+                            StreamFallbackCache.markWhepFailed(cfg.whepUrl.toUri())
                         }
-                        if (!renderedInAttempt) webRtcRetries++
-                        PlayerLogger.w("[NETWORK] WebRTC error. Retrying ($webRtcRetries/3) in 2s...")
-                        delay(2000.milliseconds)
+                        PlayerLogger.w("[FLOW] WebRTC failed 3 times without frame (${error.message}). Fallback to HLS")
+                        webRtcTransport.release()
+                        stage = resolveHlsStage(cfg)
+                        continue
                     }
+                    if (!renderedInAttempt) webRtcRetries++
+                    PlayerLogger.w("[NETWORK] WebRTC error (${error.message}). Retrying ($webRtcRetries/3) in 2s...")
+                    delay(2000.milliseconds)
                 }
 
                 Stage.LL_HLS -> {
@@ -285,6 +299,9 @@ class StreamPlaybackCoordinator(
                         onStable = {
                             llHlsRetries = 0
                             behindLiveWindowStreak = 0
+                            if (cfg.llHlsUrl.isNotBlank()) {
+                                StreamFallbackCache.markSuccess(cfg.llHlsUrl.toUri())
+                            }
                         }
                     )
 
@@ -353,7 +370,7 @@ class StreamPlaybackCoordinator(
                         }
                     )
 
-                    if (isTerminal) break
+                    if (!currentCoroutineContext().isActive || isTerminal) break
                     when (outcome) {
                         is HlsOutcome.ProtocolUnsupported -> {
                             onErrorListener?.invoke(outcome.cause)
@@ -417,7 +434,7 @@ class StreamPlaybackCoordinator(
                         e
                     }
 
-                    if (isTerminal || failure == null) break
+                    if (!currentCoroutineContext().isActive || isTerminal || failure == null) break
 
                     val apiFailure = failure as? CCTVMediaFailure
                     PlayerLogger.w(
@@ -454,7 +471,8 @@ class StreamPlaybackCoordinator(
     ): HlsOutcome {
         var outcome: HlsOutcome = HlsOutcome.Completed
         onTransportSelected(transport)
-        PlayerLogger.i("[FLOW] Starting transport=$transport")
+        hlsTransport.setMuted(isMuted)
+        PlayerLogger.d("[FLOW] Starting transport=$transport")
 
         hlsTransport.start(
             url,

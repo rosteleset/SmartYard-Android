@@ -2,6 +2,7 @@ package com.sesameware.smartyard_oem.di
 
 import androidx.lifecycle.SavedStateHandle
 import com.sesameware.smartyard_oem.GlobalDataSource
+import com.sesameware.smartyard_oem.ui.call.CallVibrator
 import com.sesameware.smartyard_oem.ui.call.IncomingCallActivityViewModel
 import com.sesameware.smartyard_oem.ui.common.AppealFormViewModel
 import com.sesameware.smartyard_oem.ui.common.player.CCTVPlayerManager
@@ -47,6 +48,7 @@ import com.sesameware.smartyard_oem.ui.reg.providers.ProvidersViewModel
 import com.sesameware.smartyard_oem.ui.reg.sms.SmsRegViewModel
 import com.sesameware.smartyard_oem.ui.reg.tel.NumberRegViewModel
 import org.koin.android.ext.koin.androidApplication
+import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
@@ -64,7 +66,7 @@ object PresentationModule {
         viewModel { InputAddressViewModel(get()) }
         viewModel { AddressSettingsViewModel(get(), get(), get(), get()) }
         viewModel { AccessAddressViewModel(get(), get(), get()) }
-        viewModel { BasicSettingsViewModel(get(), get(), get()) }
+        viewModel { BasicSettingsViewModel(get(), get(), get(), get(), get(), androidContext()) }
         viewModel { AuthViewModel(get(), get(), get(), get()) }
         viewModel { OfficeViewModel(get(), get(), get(), get()) }
         viewModel { RestoreAccessViewModel(get()) }
@@ -97,5 +99,6 @@ object PresentationModule {
         factory { CallToSupportFragment() }
         factory { CCTVPlayerManager(get(), get(), get(), get(), get(), get(), get()) }
         single { GlobalDataSource() }
+        single { CallVibrator(get()) }
     }
 }

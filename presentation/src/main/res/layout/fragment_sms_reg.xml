@@ -68,16 +68,18 @@
         app:pinLineStroke="1dp"
         app:pinLineStrokeSelected="1dp" />
 
-    <TextView
+    <com.sesameware.smartyard_oem.ui.common.MaxScaleTextView
         android:id="@+id/tvTel"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="32dp"
-        android:gravity="center"
+        android:maxLines="2"
+        android:textAlignment="center"
         android:text="@string/reg_sms_code_tel"
+        tools:text="Введите код из SMS, отправленный\nна номер +7 (912) 123-45-67"
         android:textColor="@color/accent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
+        android:textSize="14sp"
+        app:maxFontScale="1.6"
         app:layout_constraintTop_toTopOf="@+id/imageView2" />
 
     <TextView

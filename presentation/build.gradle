@@ -11,33 +11,6 @@ plugins {
     id 'ru.ok.tracer'
 }
 
-if (rootProject.clientDir != null) {
-    def targetConfigs = [
-        'google-services.json'   : 'src/google',
-        'agconnect-services.json': 'src/huawei'
-    ]
-
-    targetConfigs.each { fileName, targetFolder ->
-        def srcFile = file("${rootProject.clientDir}/$fileName")
-        def destDir = file("${projectDir}/$targetFolder")
-        def destFile = file("${destDir}/$fileName")
-
-        if (srcFile.exists()) {
-            if (destFile.exists() && Arrays.equals(srcFile.bytes, destFile.bytes)) {
-                println "[$fileName] is up to date for flavor ${rootProject.clientDir.name}"
-            } else {
-                destFile.bytes = srcFile.bytes
-                println "[$fileName] is synchronized for flavor ${rootProject.clientDir.name}"
-            }
-        } else {
-            if (destFile.exists()) {
-                destFile.delete()
-                println "[$fileName] is removed for flavor ${rootProject.clientDir.name}"
-            }
-        }
-    }
-}
-
 android {
     compileSdk rootProject.compileSdk
 
@@ -50,31 +23,39 @@ android {
         jvmTarget = "17"
     }
 
+    signingConfigs {
+        appSigning {
+            initWith android.signingConfigs.debug
+        }
+    }
+
     defaultConfig {
         applicationId "com.sesameware.smartyard_oem"
         minSdk = rootProject.minSdk
         targetSdk = rootProject.targetSdk
-        versionCode = 129
-        versionName = '1.0.129'
+        versionCode = 130
+        versionName = '1.0.130'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += ["ru", "en", "kk", "uz", "hy"]
         vectorDrawables.useSupportLibrary = true
         manifestPlaceholders = [ruStoreProjectId: ""]
+        signingConfig signingConfigs.appSigning
         ndk {
             //noinspection ChromeOsAbiSupport
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
     }
 
+
     buildTypes {
         debug {
-            signingConfig signingConfigs.debug
+            signingConfig null
             firebaseCrashlytics {
                 mappingFileUploadEnabled false
             }
         }
         release {
-            signingConfig signingConfigs.debug
+            signingConfig null
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -88,7 +69,7 @@ android {
     }
 
     // It must be in that order, otherwise google-services.json won't catch up.
-    flavorDimensions = ["market", "site"]
+    flavorDimensions = ["site", "market"]
 
     productFlavors {
         google {
@@ -107,11 +88,6 @@ android {
             firebaseCrashlytics {
                 mappingFileUploadEnabled false
             }
-        }
-
-        teledom {
-            dimension "site"
-            applicationId "com.sesameware.smartyard_oem"
         }
     }
 
@@ -135,10 +111,8 @@ if (file('ext.gradle').exists()) {
     apply from: 'ext.gradle'
 }
 
-if (rootProject.clientDir != null) {
+if (file('flavors.gradle').exists()) {
     apply from: "flavors.gradle"
-} else {
-    apply from: "src/teledom/ok-tracer.gradle"
 }
 
 // Disabling push and analytics plug-in tasks for all builds except selected

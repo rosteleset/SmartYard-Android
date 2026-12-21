@@ -9,13 +9,16 @@ import com.sesameware.data.player.log.PlayerLogger
 import com.sesameware.data.repository.WebRtcMediaTrack
 import com.sesameware.domain.interactors.WebRtcStreamingInteractor
 import com.sesameware.domain.interfaces.WebRtcState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.webrtc.AudioTrack
 import org.webrtc.EglBase
@@ -32,6 +35,7 @@ class WebRtcTransport(
     private val webRtcInteractor: WebRtcStreamingInteractor
 ) {
     companion object {
+        private const val CONNECT_TIMEOUT_MS = 8000L
         private const val FIRST_FRAME_TIMEOUT_MS = 8000L
     }
 
@@ -77,10 +81,26 @@ class WebRtcTransport(
     fun start(whepUrl: String): Flow<TransportEvent> = callbackFlow {
         val currentAttempt = ++attemptId
         PlayerLogger.i("[WRTC-RENDER] Start attempt=$currentAttempt ${rendererState()}")
-        var timeoutJob: Job? = null
-        // The renderer and main-thread deadline atomically arbitrate startup completion.
-        // Captured per attempt: an old render callback cannot satisfy a new attempt.
         val startupResolved = AtomicBoolean(false)
+        var terminalSent = false
+
+        fun scheduleTimeout(delayMs: Long, reason: String): Job = launch {
+            delay(delayMs.milliseconds)
+            if (isActive && currentAttempt == attemptId &&
+                startupResolved.compareAndSet(false, true)
+            ) {
+                PlayerLogger.w(
+                    "[FLOW] WebRTC timeout ($reason) attempt=$currentAttempt " +
+                        "tracksAttached=$isTracksAttached videoPresent=${videoTrack != null} " +
+                        rendererState()
+                )
+                terminalSent = true
+                detachTracks()
+                trySend(TransportEvent.FatalFallback(reason = reason))
+            }
+        }
+
+        var timeoutJob: Job? = scheduleTimeout(CONNECT_TIMEOUT_MS, "CONNECT_TIMEOUT")
 
         val collectorJob = launch {
             webRtcInteractor.playStream(whepUrl)
@@ -88,11 +108,45 @@ class WebRtcTransport(
                     emit(state)
                     state !is WebRtcState.Fatal && state !is WebRtcState.Terminal
                 }
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    startupResolved.set(true)
+                    timeoutJob?.cancel()
+                    terminalSent = true
+                    detachTracks()
+                    trySend(
+                        TransportEvent.RecoverableError(
+                            (e as? Exception) ?: IllegalStateException("WebRTC stream error", e)
+                        )
+                    )
+                }
+                .onCompletion { cause ->
+                    if (cause == null && !terminalSent && this@launch.isActive && currentAttempt == attemptId) {
+                        startupResolved.set(true)
+                        timeoutJob?.cancel()
+                        detachTracks()
+                        trySend(
+                            TransportEvent.RecoverableError(
+                                IllegalStateException("WebRTC stream completed unexpectedly")
+                            )
+                        )
+                    }
+                }
                 .collect { state ->
                     when (state) {
                         is WebRtcState.Connected -> {
                             val video = (state.videoTrack as? WebRtcMediaTrack)?.rtcTrack as? VideoTrack
                             val audio = (state.audioTrack as? WebRtcMediaTrack)?.rtcTrack as? AudioTrack
+                            if (video == null || renderer == null || !isRendererInitialized) {
+                                if (startupResolved.compareAndSet(false, true)) {
+                                    timeoutJob?.cancel()
+                                    terminalSent = true
+                                    detachTracks()
+                                    val reason = if (video == null) "NO_VIDEO_TRACK" else "RENDERER_NOT_READY"
+                                    trySend(TransportEvent.FatalFallback(reason = reason))
+                                }
+                                return@collect
+                            }
                             attachTracks(
                                 video = video,
                                 audio = audio,
@@ -107,36 +161,26 @@ class WebRtcTransport(
                                 }
                             )
                             timeoutJob?.cancel()
-                            timeoutJob = launch {
-                                delay(FIRST_FRAME_TIMEOUT_MS.milliseconds)
-                                if (isActive && currentAttempt == attemptId &&
-                                    startupResolved.compareAndSet(false, true)
-                                ) {
-                                    PlayerLogger.w(
-                                        "[FLOW] WebRTC first frame waiting timeout attempt=$currentAttempt " +
-                                                "tracksAttached=$isTracksAttached videoPresent=${videoTrack != null} " +
-                                                rendererState()
-                                    )
-                                    detachTracks()
-                                    trySend(TransportEvent.FatalFallback(reason = "FIRST_FRAME_TIMEOUT"))
-                                }
-                            }
+                            timeoutJob = scheduleTimeout(FIRST_FRAME_TIMEOUT_MS, "FIRST_FRAME_TIMEOUT")
                         }
                         is WebRtcState.Terminal -> {
                             startupResolved.set(true)
                             timeoutJob?.cancel()
+                            terminalSent = true
                             detachTracks()
                             trySend(TransportEvent.Terminal(state.type))
                         }
                         is WebRtcState.Fatal -> {
                             startupResolved.set(true)
                             timeoutJob?.cancel()
+                            terminalSent = true
                             detachTracks()
                             trySend(TransportEvent.FatalFallback(reason = state.reason.name))
                         }
                         is WebRtcState.Disconnected, is WebRtcState.Error -> {
                             startupResolved.set(true)
                             timeoutJob?.cancel()
+                            terminalSent = true
                             detachTracks()
                             trySend(
                                 TransportEvent.RecoverableError(
@@ -171,7 +215,7 @@ class WebRtcTransport(
         val view = renderer
         PlayerLogger.i(
             "[WRTC-RENDER] Attach attempt=$currentAttempt videoPresent=${video != null}" +
-                    " audioPresent=${audio != null} tracksAttached=$isTracksAttached ${rendererState()}"
+                " audioPresent=${audio != null} tracksAttached=$isTracksAttached ${rendererState()}"
         )
         if (view == null || !isRendererInitialized || isTracksAttached) {
             PlayerLogger.w("[WRTC-RENDER] Track attachment skipped attempt=$currentAttempt")
@@ -268,9 +312,9 @@ class WebRtcTransport(
     private fun rendererState(): String {
         val view = renderer
         return "initialized=$isRendererInitialized rendererPresent=${view != null}" +
-                " attached=${view?.isAttachedToWindow} visibility=${view?.visibility}" +
-                " alpha=${view?.alpha} size=${view?.width}x${view?.height}" +
-                " surfaceValid=${view?.holder?.surface?.isValid}"
+            " attached=${view?.isAttachedToWindow} visibility=${view?.visibility}" +
+            " alpha=${view?.alpha} size=${view?.width}x${view?.height}" +
+            " surfaceValid=${view?.holder?.surface?.isValid}"
     }
 
     fun release() {

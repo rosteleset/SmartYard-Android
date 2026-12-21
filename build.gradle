@@ -90,11 +90,8 @@ plugins {
     id 'com.github.triplet.play' version '3.8.4' apply false
 }
 
-ext {
-    clientRepoDir = file("../smartyard-flavors") // not null even if the path doesn't exist
-    clientDir = clientRepoDir.isDirectory() ? clientRepoDir.listFiles()?.find {
-        it.isDirectory() && !it.name.startsWith('.')
-    } : null
+if (file('flavors.gradle').exists()) {
+    apply from: "flavors.gradle"
 }
 
 tasks.register('clean', Delete) {

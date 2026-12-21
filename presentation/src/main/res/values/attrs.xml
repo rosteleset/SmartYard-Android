@@ -55,4 +55,8 @@
         <attr name="dotsUnselectedAlpha" format="float" />
     </declare-styleable>
 
+    <declare-styleable name="MaxScaleTextView">
+        <attr name="maxFontScale" format="float" />
+    </declare-styleable>
+
 </resources>

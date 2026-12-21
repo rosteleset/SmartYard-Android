@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -376,6 +377,21 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
         }
     }
 
+    private fun stopRinging() {
+        CallRingingService.stop(this)
+        cancelNotification()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            stopRinging()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
 
         enableEdgeToEdge(
@@ -472,7 +488,6 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
     private fun initClickListeners() {
         with(binding) {
             ivFullscreenMinimalize.setOnClickListener {
-                cancelNotification()
                 requestedOrientation =
                     if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
                         ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -482,32 +497,31 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
             }
 
             mSpeakerButton.setOnClickListener {
-                cancelNotification()
                 mViewModel.routeAudioToValue(!mSpeakerButton.isSelected)
             }
 
             mOpenButton.setOnClickListener {
-                cancelNotification()
+                stopRinging()
                 openDoor()
             }
 
             val onAnswerClick = View.OnClickListener {
-                cancelNotification()
+                stopRinging()
                 answerCall()
             }
             mAnswerButton.setOnClickListener(onAnswerClick)
             mAnswerButtonSupport.setOnClickListener(onAnswerClick)
 
             mPeepholeButton.setOnClickListener {
+                stopRinging()
                 if (mLinphone?.isConnected() == false) {
-                    cancelNotification()
                     val state = mViewModel.eyeState.value ?: false
                     mViewModel.eyeState.value = !state
                 }
             }
 
             val onHangUpClick = View.OnClickListener {
-                cancelNotification()
+                stopRinging()
                 hangUp()
             }
             mHangUpButton.setOnClickListener(onHangUpClick)
@@ -556,6 +570,7 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
     }
 
     private fun hangUp() {
+        stopRinging()
         LinphoneService.instance?.stopSelf()
     }
 
@@ -679,6 +694,7 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         @Suppress("DEPRECATION") val fcmData = intent.extras?.get(PUSH_DATA) as PushCallData?
         fcmData?.let {
             mPushCallData = it
@@ -737,6 +753,7 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
     }
 
     private fun answerCall() {
+        stopRinging()
         Timber.d("debug_dmm    answerCall")
         if (!binding.mAnswerButton.isSelected && mLinphone?.dtmfIsSent?.value == false) {
             setAnswerButtonsSelected(true)
@@ -847,31 +864,33 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
                     setUiConnectionStatus(true)
                     mViewModel.routeAudioToValue(useSpeaker)
                 }
-                CallStateSimple.OTHER_CONNECTED -> {
-                    //setConnectedState(true)
-                }
-                CallStateSimple.CONNECTED -> {
+                CallStateSimple.OTHER_CONNECTED,
+                CallStateSimple.CONNECTED,
+                CallStateSimple.STREAMS_RUNNING -> {
+                    stopRinging()
+                    if (state == CallStateSimple.STREAMS_RUNNING) {
+                        if (mTryingToOpenDoor) {
+                            updateAnswerButtonsText(R.string.connecting)
+                            mLinphone?.sendDtmf()
+                        } else {
+                            setConnectedState(true)
+                        }
+                    }
                 }
                 CallStateSimple.CONNECTING -> {
                     updateAnswerButtonsText(R.string.connecting)
                 }
                 CallStateSimple.ERROR -> {
+                    stopRinging()
                     updateAnswerButtonsText(R.string.error)
                     processFailedCall()
                 }
                 CallStateSimple.END -> {
+                    stopRinging()
                     finishAndRemoveTask()
                 }
                 CallStateSimple.IDLE -> {
                     setConnectedState(false)
-                }
-                CallStateSimple.STREAMS_RUNNING -> {
-                    if (mTryingToOpenDoor) {
-                        updateAnswerButtonsText(R.string.connecting)
-                        mLinphone?.sendDtmf()
-                    } else {
-                        setConnectedState(true)
-                    }
                 }
                 CallStateSimple.PAUSED -> {
                 }
@@ -912,10 +931,10 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        if (isFinishing) {
+            stopRinging()
+        }
 
-        Timber.d("debug_dmm    onDestroy")
-        cancelNotification()
         stopWebRTC()
 
         binding.mPeekImageView.setImageDrawable(null)
@@ -925,6 +944,8 @@ class IncomingCallActivity : CommonActivity(), KoinComponent, SensorEventListene
             }
         }
         frameBitmap = null
+
+        super.onDestroy()
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

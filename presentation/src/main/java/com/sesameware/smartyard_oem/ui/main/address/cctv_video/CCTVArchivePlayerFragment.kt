@@ -531,31 +531,83 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
     }
 
     private val maskJobs = mutableMapOf<Boolean, kotlinx.coroutines.Job>()
+    private var previewBatchId = 0
+
+    // Do not log exception messages: Glide may include signed URLs in them.
+    private fun previewFailureTypes(error: Throwable?): String {
+        val glideError = generateSequence(error) { it.cause }.take(8)
+            .filterIsInstance<com.bumptech.glide.load.engine.GlideException>().firstOrNull()
+        return glideError?.rootCauses?.joinToString { cause ->
+            "${cause.javaClass.simpleName}@${cause.stackTrace.firstOrNull()}"
+        } ?: generateSequence(error) { it.cause }.take(8)
+            .joinToString(" -> ") { it.javaClass.simpleName }
+    }
+
+    private fun <T : Any> previewListener(identity: String) =
+        object : com.bumptech.glide.request.RequestListener<T> {
+            override fun onLoadFailed(
+                e: com.bumptech.glide.load.engine.GlideException?, model: Any?,
+                target: com.bumptech.glide.request.target.Target<T>, isFirstResource: Boolean
+            ): Boolean {
+                Timber.tag("CCTVArchivePreview").w("GLIDE failed %s roots=%s", identity, previewFailureTypes(e))
+                return false
+            }
+
+            override fun onResourceReady(
+                resource: T, model: Any, target: com.bumptech.glide.request.target.Target<T>,
+                dataSource: com.bumptech.glide.load.DataSource, isFirstResource: Boolean
+            ): Boolean {
+                val size = when (resource) {
+                    is Bitmap -> "${resource.width}x${resource.height}"
+                    is Drawable -> "${resource.intrinsicWidth}x${resource.intrinsicHeight}"
+                    else -> "unknown"
+                }
+                Timber.tag("CCTVArchivePreview").d("GLIDE ready %s source=%s size=%s", identity, dataSource, size)
+                return false
+            }
+        }
 
     private fun loadMaskImagesWithGlide(urls: List<com.sesameware.smartyard_oem.ui.common.player.CCTVPreview>, trim: Boolean, onLoaded: (List<Bitmap?>) -> Unit) {
+        val batch = ++previewBatchId
+        val mode = if (trim) "Trim" else "Play"
+        Timber.tag("CCTVArchivePreview").d("MASK batch=%s mode=%s count=%s replacing=%s", batch, mode, urls.size, maskJobs[trim]?.isActive)
         maskJobs.remove(trim)?.cancel()
         val requests = Glide.with(requireContext().applicationContext)
         maskJobs[trim] = viewLifecycleOwner.lifecycleScope.launch {
-            val bitmaps = withContext(Dispatchers.IO) {
-                urls.map { model ->
-                    val target = requests.asBitmap().load(model)
-                        .signature(com.bumptech.glide.signature.ObjectKey(model.cacheKey))
-                        .submit(480, 270)
-                    try {
-                        // Copy before clearing: sliders must not hold a bitmap returned to Glide's pool.
-                        kotlinx.coroutines.runInterruptible {
-                            target.get(30, java.util.concurrent.TimeUnit.SECONDS).copy(Bitmap.Config.ARGB_8888, false)
+            try {
+                val bitmaps = withContext(Dispatchers.IO) {
+                    urls.mapIndexed { index, model ->
+                        val identity = "batch=$batch mode=$mode index=$index camera=${model.camera.id} timestampMs=${model.timestampMs} key=${model.cacheKey.take(12)}"
+                        val started = android.os.SystemClock.elapsedRealtime()
+                        Timber.tag("CCTVArchivePreview").d("MASK start %s", identity)
+                        val target = requests.asBitmap().load(model)
+                            .signature(com.bumptech.glide.signature.ObjectKey(model.cacheKey))
+                            .listener(previewListener<Bitmap>(identity))
+                            .submit(480, 270)
+                        try {
+                            // Copy before clearing: sliders must not hold a bitmap returned to Glide's pool.
+                            kotlinx.coroutines.runInterruptible {
+                                target.get(30, java.util.concurrent.TimeUnit.SECONDS).copy(Bitmap.Config.ARGB_8888, false)
+                            }.also { bitmap ->
+                                Timber.tag("CCTVArchivePreview").d("MASK copied %s present=%s elapsedMs=%s", identity, bitmap != null, android.os.SystemClock.elapsedRealtime() - started)
+                            }
+                        } catch (e: CancellationException) {
+                            Timber.tag("CCTVArchivePreview").d("MASK cancelled %s", identity)
+                            throw e
+                        } catch (e: Exception) {
+                            Timber.tag("CCTVArchivePreview").w("MASK empty %s elapsedMs=%s roots=%s", identity, android.os.SystemClock.elapsedRealtime() - started, previewFailureTypes(e))
+                            null
+                        } finally {
+                            requests.clear(target)
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        requests.clear(target)
                     }
                 }
+                Timber.tag("CCTVArchivePreview").d("MASK apply batch=%s mode=%s binding=%s slots=%s", batch, mode, _binding != null, bitmaps.map { it != null })
+                if (_binding != null) onLoaded(bitmaps)
+            } catch (e: CancellationException) {
+                Timber.tag("CCTVArchivePreview").d("MASK batch cancelled batch=%s mode=%s", batch, mode)
+                throw e
             }
-            if (_binding != null) onLoaded(bitmaps)
         }
     }
 
@@ -680,13 +732,19 @@ open class CCTVArchivePlayerFragment : Fragment(), UserInteractionListener, Exit
         mViewModel.trimmerPreviewUrl.observe(viewLifecycleOwner) { url ->
             if (url != null) {
                 view?.findViewById<ImageView>(R.id.mPreview)?.let { previewView ->
-                    Glide.with(this).load(url).signature(com.bumptech.glide.signature.ObjectKey(url.cacheKey)).into(previewView)
+                    val identity = "main camera=${url.camera.id} timestampMs=${url.timestampMs} key=${url.cacheKey.take(12)}"
+                    Timber.tag("CCTVArchivePreview").d("MAIN request %s mode=%s visible=%s shown=%s size=%sx%s", identity, mViewModel.uiMode.value, previewView.visibility, previewView.isShown, previewView.width, previewView.height)
+                    Glide.with(this).load(url)
+                        .signature(com.bumptech.glide.signature.ObjectKey(url.cacheKey))
+                        .listener(previewListener<Drawable>(identity))
+                        .into(previewView)
                 }
             }
         }
     }
 
     private fun setTrimMode(active: Boolean) {
+        Timber.tag("CCTVArchivePreview").d("UI trim=%s previewFound=%s", active, view?.findViewById<ImageView>(R.id.mPreview) != null)
         view?.findViewById<ImageView>(R.id.mPreview)?.show(active)
         binding.panelTrim.show(active)
         binding.panelPlay.show(!active)

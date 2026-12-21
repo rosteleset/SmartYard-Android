@@ -11,7 +11,8 @@ class PlayerDebugTree : Timber.Tree(), KoinComponent {
     private val repository: PlayerLogRepository by inject()
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        if (tag != PLAYER_TAG) return
+        // Archive preview diagnostics must also be included in the exported player journal.
+        if (tag != PLAYER_TAG && tag != "CCTVPreview" && tag != "CCTVArchivePreview") return
 
         val level = when (priority) {
             Log.VERBOSE, Log.DEBUG -> "DEBUG"

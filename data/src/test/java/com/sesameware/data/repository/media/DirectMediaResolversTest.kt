@@ -26,7 +26,7 @@ class DirectMediaResolversTest {
         for (resolver in listOf(FlussonicMediaResolver(), SesamewareMediaResolver())) {
             val live = resolver.playback(input, null, 0, "UTC")
             assertEquals("https://media.example/camera/index.m3u8?token=secret", live.hlsUrl)
-            assertEquals("https://media.example/camera/llhls.m3u8?token=secret", live.llHlsUrl)
+            assertEquals("https://media.example/camera/index.ll.m3u8?token=secret", live.llHlsUrl)
             assertEquals("https://media.example/camera/index-1-30.m3u8?token=secret", resolver.playback(input, 1234, 30, "UTC").hlsUrl)
             assertEquals("https://media.example/camera/1970/01/01/00/00/01-preview.mp4?token=secret", resolver.preview(input, 1234, "UTC"))
         }

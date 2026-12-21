@@ -65,7 +65,7 @@
         app:layout_constraintTop_toBottomOf="@id/imageView" />
 
     <View
-        android:id="@+id/user_card"
+        android:id="@+id/userCard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="24dp"
@@ -84,8 +84,8 @@
         android:paddingTop="24dp"
         android:textColor="@color/accent"
         android:textSize="18sp"
-        app:layout_constraintStart_toStartOf="@id/user_card"
-        app:layout_constraintTop_toTopOf="@id/user_card"
+        app:layout_constraintStart_toStartOf="@id/userCard"
+        app:layout_constraintTop_toTopOf="@id/userCard"
         tools:text="@string/user_name_sample" />
 
     <TextView
@@ -99,7 +99,7 @@
         android:paddingBottom="24dp"
         android:textColor="@color/no_accent"
         android:textSize="12sp"
-        app:layout_constraintStart_toStartOf="@id/user_card"
+        app:layout_constraintStart_toStartOf="@id/userCard"
         app:layout_constraintTop_toBottomOf="@id/tvUserName"
         tools:text="@string/user_phone_sample" />
 
@@ -109,7 +109,7 @@
         android:layout_height="60dp"
         android:scaleType="centerInside"
         app:layout_constraintBottom_toBottomOf="@id/tvUserPhone"
-        app:layout_constraintEnd_toEndOf="@id/user_card"
+        app:layout_constraintEnd_toEndOf="@id/userCard"
         app:layout_constraintTop_toTopOf="@+id/tvUserName"
         app:srcCompat="@drawable/ic_pencil_edit"
         tools:ignore="ContentDescription" />
@@ -165,9 +165,6 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.7dp"
                             android:background="@color/dialog_background"
-                            android:paddingEnd="18dp"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toStartOf="parent"
                             app:layout_constraintTop_toTopOf="parent" />
 
                         <TextView
@@ -189,7 +186,7 @@
                             android:background="@null"
                             android:button="@drawable/switch_button_selector"
                             android:paddingStart="24dp"
-
+                            android:paddingVertical="10dp"
                             android:thumb="@null"
                             app:layout_constraintBottom_toBottomOf="@+id/tvShowNotify"
                             app:layout_constraintEnd_toEndOf="parent"
@@ -201,92 +198,171 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.7dp"
                             android:background="@color/dialog_background"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintHorizontal_bias="0.615"
-                            app:layout_constraintStart_toStartOf="parent"
                             app:layout_constraintTop_toBottomOf="@+id/tvShowNotify" />
 
-                        <androidx.constraintlayout.widget.Group
-                            android:id="@+id/gSound"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:constraint_referenced_ids="soundTitle, tvSoundChoose, pdSound" />
-
                         <TextView
-                            android:id="@+id/soundTitle"
-                            android:layout_width="0dp"
+                            android:id="@+id/tvNotificationSettings"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
                             android:padding="24dp"
-                            android:text="@string/sound"
+                            android:text="@string/notification_settings"
                             android:textColor="@color/accent"
-                            app:layout_constraintEnd_toStartOf="@+id/tvSoundChoose"
-                            app:layout_constraintStart_toStartOf="parent"
+                            android:textSize="14sp"
                             app:layout_constraintTop_toBottomOf="@+id/pdShowNotify" />
 
-                        <TextView
-                            android:id="@+id/tvSoundChoose"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:padding="24dp"
-                            android:textColor="@color/brand"
-                            app:layout_constraintBottom_toBottomOf="@+id/soundTitle"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/pdShowNotify"
-                            tools:text="Def" />
-
-                        <View
-                            android:id="@+id/pdSound"
-                            android:layout_width="match_parent"
-                            android:layout_height="0.7dp"
-                            android:background="@color/dialog_background"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintHorizontal_bias="0.307"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/soundTitle" />
-
-                        <androidx.constraintlayout.widget.Group
-                            android:id="@+id/gCallRingtone"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:constraint_referenced_ids="ivCallRingtone, tvCallRingtone, pdCallRingtone" />
-
-                        <TextView
-                            android:id="@+id/tvCallRingtone"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_alignParentTop="false"
-                            android:gravity="center_vertical"
-                            android:paddingStart="24dp"
-                            android:paddingTop="24dp"
-                            android:paddingBottom="24dp"
-                            android:text="@string/title_call_ringtone"
-                            android:textColor="@color/accent"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/pdSound" />
-
                         <ImageView
-                            android:id="@+id/ivCallRingtone"
+                            android:id="@+id/ivNotificationSettings"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="24dp"
-                            android:clickable="false"
-                            android:longClickable="false"
-                            app:layout_constraintBottom_toBottomOf="@+id/tvCallRingtone"
+                            app:layout_constraintBottom_toBottomOf="@+id/tvNotificationSettings"
                             app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintTop_toTopOf="@+id/pdSound"
-                            app:srcCompat="@drawable/ic_arrow_right" />
+                            app:layout_constraintTop_toTopOf="@+id/tvNotificationSettings"
+                            app:srcCompat="@drawable/common_settings_burger" />
 
                         <View
-                            android:id="@+id/pdCallRingtone"
+                            android:id="@+id/pdNotificationSettings"
                             android:layout_width="match_parent"
                             android:layout_height="0.7dp"
                             android:background="@color/dialog_background"
+                            app:layout_constraintTop_toBottomOf="@+id/tvNotificationSettings" />
+
+                        <androidx.constraintlayout.widget.Group
+                            android:id="@+id/gSystemNotificationSettings"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:constraint_referenced_ids="tvNotificationSettings, ivNotificationSettings, pdNotificationSettings" />
+
+                        <TextView
+                            android:id="@+id/tvNotificationSound"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingTop="12dp"
+                            android:paddingHorizontal="24dp"
+                            android:text="@string/notification_sound"
+                            android:textColor="@color/accent"
+                            android:textSize="14sp"
+                            app:layout_constraintTop_toBottomOf="@+id/pdNotificationSettings" />
+
+                        <TextView
+                            android:id="@+id/tvNotificationSoundName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="24dp"
+                            android:paddingBottom="12dp"
+                            android:textColor="@color/brand"
+                            android:textSize="12sp"
                             app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintHorizontal_bias="0.307"
+                            app:layout_constraintTop_toBottomOf="@+id/tvNotificationSound"
+                            tools:text="Default notification sound" />
+
+                        <View
+                            android:id="@+id/pdNotificationSound"
+                            android:layout_width="match_parent"
+                            android:layout_height="0.7dp"
+                            android:background="@color/dialog_background"
+                            app:layout_constraintTop_toBottomOf="@+id/tvNotificationSoundName" />
+
+                        <TextView
+                            android:id="@+id/tvNotificationVibration"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:padding="24dp"
+                            android:text="@string/vibration_notification"
+                            android:textColor="@color/textview_colors"
+                            app:layout_constraintEnd_toStartOf="@+id/swNotificationVibration"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/tvCallRingtone" />
+                            app:layout_constraintTop_toBottomOf="@+id/pdNotificationSound" />
+
+                        <com.sesameware.smartyard_oem.ui.common.ManualSwitchCompat
+                            android:id="@+id/swNotificationVibration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@null"
+                            android:button="@drawable/switch_button_selector"
+                            android:paddingStart="24dp"
+                            android:paddingVertical="10dp"
+                            android:thumb="@null"
+                            app:layout_constraintBottom_toBottomOf="@id/tvNotificationVibration"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintTop_toTopOf="@id/tvNotificationVibration"
+                            app:track="@null" />
+
+                        <View
+                            android:id="@+id/pdNotificationVibration"
+                            android:layout_width="match_parent"
+                            android:layout_height="0.7dp"
+                            android:background="@color/dialog_background"
+                            app:layout_constraintTop_toBottomOf="@id/tvNotificationVibration" />
+
+                        <androidx.constraintlayout.widget.Group
+                            android:id="@+id/gInAppNotificationSettings"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:visibility="gone"
+                            app:constraint_referenced_ids="tvNotificationSound, tvNotificationSoundName, pdNotificationSound, tvNotificationVibration, swNotificationVibration, pdNotificationVibration" />
+
+                        <TextView
+                            android:id="@+id/tvCallSound"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingTop="12dp"
+                            android:paddingHorizontal="24dp"
+                            android:text="@string/title_call_ringtone"
+                            android:textColor="@color/accent"
+                            android:textSize="14sp"
+                            app:layout_constraintTop_toBottomOf="@+id/pdNotificationVibration" />
+
+                        <TextView
+                            android:id="@+id/tvCallSoundName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="24dp"
+                            android:paddingBottom="12dp"
+                            android:textColor="@color/brand"
+                            android:textSize="12sp"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintTop_toBottomOf="@+id/tvCallSound"
+                            tools:text="Default incoming call sound" />
+
+                        <View
+                            android:id="@+id/pdCallVibration"
+                            android:layout_width="match_parent"
+                            android:layout_height="0.7dp"
+                            android:background="@color/dialog_background"
+                            app:layout_constraintTop_toBottomOf="@id/tvCallSoundName" />
+
+                        <TextView
+                            android:id="@+id/tvCallVibration"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:padding="24dp"
+                            android:text="@string/vibration_call"
+                            android:textColor="@color/textview_colors"
+                            app:layout_constraintEnd_toStartOf="@+id/swCallVibration"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@+id/pdCallVibration" />
+
+                        <com.sesameware.smartyard_oem.ui.common.ManualSwitchCompat
+                            android:id="@+id/swCallVibration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@null"
+                            android:button="@drawable/switch_button_selector"
+                            android:paddingStart="24dp"
+                            android:paddingVertical="10dp"
+                            android:thumb="@null"
+                            app:layout_constraintBottom_toBottomOf="@id/tvCallVibration"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintTop_toTopOf="@id/tvCallVibration"
+                            app:track="@null" />
+
+                        <View
+                            android:id="@+id/pdBalanceCaption"
+                            android:layout_width="match_parent"
+                            android:layout_height="0.7dp"
+                            android:background="@color/dialog_background"
+                            app:layout_constraintTop_toBottomOf="@+id/tvCallVibration" />
 
                         <TextView
                             android:id="@+id/tvBalanceCaption"
@@ -297,7 +373,7 @@
                             android:text="@string/lack_funds_notifications"
                             android:textColor="@color/accent"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/pdCallRingtone"
+                            app:layout_constraintTop_toBottomOf="@+id/pdBalanceCaption"
                             app:layout_constraintEnd_toStartOf="@+id/sBalance"/>
 
                         <TextView
@@ -319,6 +395,7 @@
                             android:layout_height="wrap_content"
                             android:background="@null"
                             android:button="@drawable/switch_button_selector"
+                            android:paddingVertical="10dp"
                             android:paddingEnd="24dp"
                             android:thumb="@null"
                             app:layout_constraintBottom_toBottomOf="@+id/tvBalanceTitle"
@@ -393,7 +470,7 @@
                             android:background="@null"
                             android:button="@drawable/switch_button_selector"
                             android:paddingStart="24dp"
-
+                            android:paddingVertical="10dp"
                             android:thumb="@null"
                             app:layout_constraintBottom_toBottomOf="@+id/tvShowOnMap"
                             app:layout_constraintEnd_toEndOf="parent"
@@ -462,6 +539,7 @@
                             android:layout_height="wrap_content"
                             android:background="@null"
                             android:button="@drawable/switch_button_selector"
+                            android:paddingVertical="10dp"
                             android:paddingStart="24dp"
                             android:thumb="@null"
                             app:layout_constraintBottom_toBottomOf="@+id/textView26"
@@ -521,6 +599,7 @@
                             android:layout_height="wrap_content"
                             android:background="@null"
                             android:button="@drawable/switch_button_selector"
+                            android:paddingVertical="10dp"
                             android:paddingStart="24dp"
                             android:thumb="@null"
                             app:layout_constraintBottom_toBottomOf="@+id/textView28"

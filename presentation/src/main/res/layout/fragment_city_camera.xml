@@ -14,10 +14,10 @@
         android:id="@+id/ivBackground"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scaleType="centerCrop"
-        app:srcCompat="@drawable/background_fullscreen"
         android:adjustViewBounds="true"
+        android:scaleType="centerCrop"
         app:layout_constraintTop_toTopOf="parent"
+        app:srcCompat="@drawable/background_top_narrow"
         tools:ignore="ContentDescription" />
 
     <ImageView
@@ -241,7 +241,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1" />
     </LinearLayout>
-    
+
     <androidx.constraintlayout.widget.Group
         android:id="@+id/clEvents"
         android:layout_width="wrap_content"
@@ -249,7 +249,7 @@
         android:clipToPadding="false"
         android:visibility="gone"
         app:constraint_referenced_ids="btnRequestRecord,rvEvents" />
-    
+
     <FrameLayout
         android:id="@+id/cameraVideoContainer"
         android:background="@drawable/background_radius_video_clip"

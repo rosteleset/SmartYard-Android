@@ -619,7 +619,7 @@ private fun isExplicitWhepRefusal(code: Int, body: String): Boolean {
     } else body
     return message.trim().trimEnd('.').lowercase(java.util.Locale.ROOT) in setOf(
         "webrtc is disabled", "webrtc disabled", "whep is disabled", "whep disabled",
-        "webrtc is not enabled", "whep is not enabled"
+        "webrtc is not enabled", "whep is not enabled", "protocol disabled"
     )
 }
 

@@ -22,14 +22,14 @@
         <domain includeSubdomains="true">192.168.88.249</domain>
     </domain-config>
 
-    <!-- НСПК, платежные агрегаторы, 3DS-процессинги и банки РФ -->
+    <!-- NSPK, payment aggregators, 3DS processing providers, and Russian banks -->
     <domain-config cleartextTrafficPermitted="false">
-        <!-- НСПК / СБП / Мир -->
+        <!-- NSPK / SBP / Mir -->
         <domain includeSubdomains="true">nspk.ru</domain>
         <domain includeSubdomains="true">mironline.ru</domain>
         <domain includeSubdomains="true">privetmir.ru</domain>
 
-        <!-- Крупнейшие банки РФ (эквайринг, Pay-кнопки и 3-D Secure) -->
+        <!-- Major Russian banks (acquiring, Pay buttons, and 3-D Secure) -->
         <domain includeSubdomains="true">sberbank.ru</domain>
         <domain includeSubdomains="true">sber.ru</domain>
         <domain includeSubdomains="true">tbank.ru</domain>
@@ -51,7 +51,7 @@
         <domain includeSubdomains="true">ozon.ru</domain>
         <domain includeSubdomains="true">yandex.ru</domain>
 
-        <!-- Популярные платежные агрегаторы (оставьте нужные или добавьте свой) -->
+        <!-- Popular payment aggregators -->
         <domain includeSubdomains="true">yookassa.ru</domain>
         <domain includeSubdomains="true">yoomoney.ru</domain>
         <domain includeSubdomains="true">cloudpayments.ru</domain>
@@ -61,7 +61,7 @@
         <domain includeSubdomains="true">best2pay.net</domain>
         <domain includeSubdomains="true">best2pay.ru</domain>
 
-        <!-- Популярные процессинги 3-D Secure (для средних/региональных банков) -->
+        <!-- Popular 3-D Secure processing solutions (for mid-sized/regional banks) -->
         <domain includeSubdomains="true">cft.ru</domain>
         <domain includeSubdomains="true">cardstandard.ru</domain>
         <domain includeSubdomains="true">multicarta.ru</domain>

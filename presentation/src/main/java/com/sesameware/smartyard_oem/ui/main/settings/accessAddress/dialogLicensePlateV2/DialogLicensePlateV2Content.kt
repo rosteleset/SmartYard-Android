@@ -296,13 +296,7 @@ fun DialogLicensePlateV2Content(
                     ),
                     value = plate,
                     onValueChange = { candidate ->
-                        val normalized = normalizePlateNumber(candidate)
-                        if (
-                            validator == null ||
-                            validator.isValidPrefix(normalized)
-                        ) {
-                            plate = normalized
-                        }
+                        plate = applyPlateNumberEdit(plate, candidate, validator)
                     },
                     singleLine = true,
                     isError = plateError,
@@ -743,3 +737,18 @@ private val cyrillicToLatin = mapOf(
 
 private fun normalizePlateNumber(value: String): String =
     value.uppercase().map { cyrillicToLatin[it] ?: it }.joinToString("")
+
+internal fun applyPlateNumberEdit(
+    current: String,
+    candidate: String,
+    validator: PlateNumberValidator?
+): String {
+    val normalized = normalizePlateNumber(candidate)
+    if (validator == null || validator.isValidPrefix(normalized)) return normalized
+
+    // After a country change, deleting a range can still leave an invalid prefix.
+    val removedCount = current.length - candidate.length
+    if (removedCount <= 0) return current
+    val start = current.commonPrefixWith(candidate).length
+    return if (current.removeRange(start, start + removedCount) == candidate) normalized else current
+}

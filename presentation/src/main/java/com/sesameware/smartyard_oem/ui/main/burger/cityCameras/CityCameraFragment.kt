@@ -230,7 +230,9 @@ class CityCameraFragment : Fragment(), ExitFullscreenListener {
                 DataModule.providerConfig.issuesVersion.lowercase() != ProviderConfig.ISSUES_VERSION_NONE
             binding.clEvents.isVisible = events.isEmpty()
             binding.clEvents.applyBottomNavInsetsToPadding()
-            binding.btnEvents.text = resources.getString(R.string.city_camera_events_count, events.size)
+            if (events.isNotEmpty()) {
+                binding.btnEvents.text = resources.getString(R.string.city_camera_events_count, events.size)
+            }
             setupEventAdapter(events)
         }
         viewModel.eventsError.observe(viewLifecycleOwner) { error ->

@@ -3,6 +3,7 @@ package com.sesameware.smartyard_oem
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.dialogLicensePlateV2.PlateCountryCatalog
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.dialogLicensePlateV2.PlateNumberValidator
 import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.dialogLicensePlateV2.PlateValidityCalculator
+import com.sesameware.smartyard_oem.ui.main.settings.accessAddress.dialogLicensePlateV2.applyPlateNumberEdit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,6 +51,25 @@ class PlateValidationTest {
         assertTrue(ru.isComplete(number))
         assertFalse(digits.isComplete(number))
         assertFalse(digits.isValidPrefix(number))
+    }
+
+    @Test fun canBackspaceAfterChangingCountry() {
+        val lettersFirst = PlateNumberValidator("[A-Z][0-9]{3}")
+        val digitsOnly = PlateNumberValidator("[0-9]{4}")
+        val plate = applyPlateNumberEdit("", "а1", lettersFirst)
+        assertEquals("A1", plate)
+        val shortened = applyPlateNumberEdit(plate, "A", digitsOnly)
+        assertEquals("A", shortened)
+        assertFalse(digitsOnly.isComplete(shortened))
+        val cleared = applyPlateNumberEdit(shortened, "", digitsOnly)
+        assertEquals("", cleared)
+        assertEquals("1234", applyPlateNumberEdit(cleared, "1234", digitsOnly))
+    }
+
+    @Test fun canDeleteSelectionButCannotReplaceItWithInvalidText() {
+        val digitsOnly = PlateNumberValidator("[0-9]{4}")
+        assertEquals("A2", applyPlateNumberEdit("AB12", "A2", digitsOnly))
+        assertEquals("AB12", applyPlateNumberEdit("AB12", "AX2", digitsOnly))
     }
 
     @Test fun autoEndAddsHoursAcrossMidnight() {

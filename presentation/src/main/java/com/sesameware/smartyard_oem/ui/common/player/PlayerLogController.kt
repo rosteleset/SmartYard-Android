@@ -16,8 +16,9 @@ class PlayerLogController(private val playerLogRepository: PlayerLogRepository) 
             return
         }
 
+        button.isVisible = true
         val tag = PlayerLogFragment.TAG
-        if (fragmentManager.findFragmentByTag(tag) == null) {
+        if (!fragmentManager.isStateSaved && fragmentManager.findFragmentByTag(tag) == null) {
             val fragment = PlayerLogFragment()
             fragmentManager.beginTransaction()
                 .add(containerId, fragment, tag)
@@ -26,6 +27,7 @@ class PlayerLogController(private val playerLogRepository: PlayerLogRepository) 
         }
 
         button.setOnClickListener {
+            if (fragmentManager.isStateSaved) return@setOnClickListener
             val currentFragment = fragmentManager.findFragmentByTag(tag)
             if (currentFragment != null && currentFragment.isAdded) {
                 fragmentManager.beginTransaction()

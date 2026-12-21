@@ -1,7 +1,7 @@
 package com.sesameware.data.repository
 
 import com.squareup.moshi.Moshi
-import com.sesameware.data.repository.media.readMedia
+import com.sesameware.data.repository.media.readPreviewMedia
 import com.sesameware.data.DataModule
 import com.sesameware.data.executeSuspend
 import com.sesameware.data.player.log.PlayerLogger
@@ -255,10 +255,52 @@ class CCTVRepositoryImpl(
         mediaResolvers.resolver(camera).preview(camera, timestampMs, timeZone)
 
     override suspend fun loadPreview(camera: CCTVData, timestampMs: Long?, timeZone: String): ByteArray {
-        val url = mediaResolvers.resolver(camera).preview(camera, timestampMs, timeZone)
-        return com.sesameware.data.repository.media.mediaHttpClient.readMedia(Request.Builder().url(url).build()) { response ->
-            if (!response.isSuccessful) throw com.sesameware.data.repository.media.mediaHttpFailure("image", response.code)
-            response.body?.bytes() ?: throw com.sesameware.domain.model.response.CCTVMediaFailure(false, "image body")
+        val started = System.nanoTime()
+        // Keep this identical to CCTVPreview.cacheKey; never log its credential-bearing input.
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(
+            "${camera.serverType}|${camera.id}|${camera.url.trim()}|${camera.token.trim()}|${camera.previewCacheTimestamp}|$timestampMs|$timeZone".toByteArray()
+        ).joinToString("") { "%02x".format(it) }.take(12)
+        val identity = "camera=${camera.id} server=${camera.serverType} timestampMs=$timestampMs " +
+            "timeZone=${java.util.TimeZone.getTimeZone(timeZone).id} key=$key"
+        fun elapsedMs() = (System.nanoTime() - started) / 1_000_000
+        var stage = "resolve"
+        try {
+            PlayerLogger.d("[CCTV-PREVIEW] start stage=$stage $identity elapsedMs=${elapsedMs()}")
+            val url = mediaResolvers.resolver(camera).preview(camera, timestampMs, timeZone)
+            PlayerLogger.d("[CCTV-PREVIEW] resolved stage=$stage $identity elapsedMs=${elapsedMs()}")
+            stage = "download"
+            PlayerLogger.d("[CCTV-PREVIEW] start stage=$stage $identity elapsedMs=${elapsedMs()}")
+            return com.sesameware.data.repository.media.mediaHttpClient.readPreviewMedia(Request.Builder().url(url).build(), identity) { response ->
+                // Allowlist MIME values: even an HTTP header can contain untrusted/secret text.
+                val contentType = response.header("Content-Type")?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)
+                val safeContentType = when (contentType) {
+                    null -> "MISSING"
+                    "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp",
+                    "image/heic", "image/heif", "image/svg+xml", "video/mp4", "application/json",
+                    "application/octet-stream", "text/html", "text/plain", "text/xml", "application/xml" -> contentType
+                    else -> "OTHER"
+                }
+                PlayerLogger.d(
+                    "[CCTV-PREVIEW] headers stage=download $identity elapsedMs=${elapsedMs()} " +
+                        "http=${response.code} contentType=$safeContentType declaredBytes=${response.header("Content-Length")?.toLongOrNull()}"
+                )
+                try {
+                    if (!response.isSuccessful) throw com.sesameware.data.repository.media.mediaHttpFailure("image", response.code)
+                    val bytes = response.body?.bytes() ?: throw com.sesameware.domain.model.response.CCTVMediaFailure(false, "image body")
+                    PlayerLogger.d("[CCTV-PREVIEW] received stage=download $identity elapsedMs=${elapsedMs()} bytes=${bytes.size}")
+                    bytes
+                } catch (e: Exception) {
+                    // readMedia normalizes body errors and may discard their cause: diagnose before that.
+                    PlayerLogger.w("[CCTV-PREVIEW] response-failed stage=download $identity elapsedMs=${elapsedMs()} ${e.previewFailureSummary()}")
+                    throw e
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            PlayerLogger.d("[CCTV-PREVIEW] cancelled stage=$stage $identity elapsedMs=${elapsedMs()}")
+            throw e
+        } catch (e: Exception) {
+            PlayerLogger.w("[CCTV-PREVIEW] failed stage=$stage $identity elapsedMs=${elapsedMs()} ${e.previewFailureSummary()}")
+            throw e
         }
     }
 
@@ -275,6 +317,36 @@ class CCTVRepositoryImpl(
             teledomApi.getParkingFrame(url).getResponseBody()?.use { it.bytes() }
         }
     }
+}
+
+/** Bounded, cycle-safe diagnostics. Never inspect messages, URLs, raw bodies or Throwable.toString(). */
+private fun Throwable.previewFailureSummary(): String {
+    val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable, Boolean>())
+    val chain = mutableListOf<String>()
+    var current: Throwable? = this
+    while (current != null && chain.size < 8 && seen.add(current)) {
+        val error = current
+        val category = when (error) {
+            is kotlinx.coroutines.CancellationException -> "CANCELLED"
+            is java.net.SocketTimeoutException -> "TIMEOUT"
+            is UnknownHostException -> "DNS"
+            is SSLException -> "TLS"
+            is java.net.ConnectException -> "CONNECT"
+            is IOException -> "IO"
+            is IllegalArgumentException -> "ARGUMENT"
+            else -> "OTHER"
+        }
+        val media = if (error is com.sesameware.domain.model.response.CCTVMediaFailure) {
+            val safeStage = when (error.stage) {
+                "parameters", "allocation", "JSON", "session URL", "transport", "body", "image", "image body" -> error.stage
+                else -> "OTHER"
+            }
+            ":mediaCategory=$safeStage:permanent=${error.permanent}:http=${error.status}"
+        } else ""
+        chain += "${error.javaClass.simpleName}:$category$media"
+        current = error.cause
+    }
+    return "causeChain=${chain.joinToString("->")}${if (current != null) "->TRUNCATED" else ""}"
 }
 
 private fun Throwable.isUnknownHostException(): Boolean {

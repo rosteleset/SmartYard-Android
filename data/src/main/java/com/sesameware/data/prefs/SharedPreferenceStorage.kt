@@ -7,6 +7,7 @@ import android.os.Parcelable
 import androidx.annotation.WorkerThread
 import androidx.core.content.edit
 import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
 import com.sesameware.data.R
 import com.sesameware.domain.model.response.ProviderConfig
 import com.sesameware.domain.model.response.UserName
@@ -23,7 +24,9 @@ interface PreferenceStorage {
     var phone: String?
     var countryPhoneCode: String?
     var notificationData: NotificationData
-    var notifySoundUri: String?
+    var callChannelVersion: Int
+    var vibrateCalls: Boolean
+    var vibrateNotifications: Boolean
     var addressOptions: AddressOptions
     var whereIsContractWarningSeen: Boolean
     var onboardingCompleted: Boolean
@@ -38,8 +41,6 @@ interface PreferenceStorage {
     var nightModeHasChanged: Boolean
     var nightMode: NightMode
     var askedAboutLockedScreen: Boolean
-    var failedLlHlsUris: Set<String>?
-    var failedWhepUris: Set<String>?
 
     fun clear()
 }
@@ -48,10 +49,12 @@ interface PreferenceStorage {
  * [PreferenceStorage] impl backed by [android.content.SharedPreferences].
  */
 class SharedPreferenceStorage constructor(
-    context: Context
+    context: Context,
+    gson: Gson
 ) : PreferenceStorage {
 
     private var apiRefresh = false
+
 
     companion object {
         const val PREFS_NAME = "smart_yard"
@@ -63,8 +66,12 @@ class SharedPreferenceStorage constructor(
         const val PREF_PHONE = "PREF_PHONE"
         const val PREF_COUNTRY_PHONE_CODE = "PREF_COUNTRY_PHONE_CODE"
         const val PREF_NOTIFICATION_DATA = "PREF_NOTIFICATION_DATA"
-        const val PREF_NOTIFY_SOUND_URI = "PREF_NOTIFY_SOUND_URI"
+        const val PREF_NOTIFY_SOUND = "PREF_NOTIFY_SOUND"
+        const val PREF_CALL_RINGTONE = "PREF_CALL_RINGTONE"
+        const val PREF_CALL_CHANNEL_VERSION = "PREF_CALL_CHANNEL_VERSION"
         const val PREF_ADDRESS_OPTIONS = "PREF_ADDRESS_OPTIONS_2"
+        const val PREF_VIBRATE_CALL = " PREF_VIBRATE_CALL"
+        const val PREF_USER_VIBRATE_NOTIFICATION = "PREF_USER_VIBRATE_NOTIFICATION"
         const val PREF_WHERE_IS_CONTRACT_WARNING_SEEN = "PREF_WHERE_IS_CONTRACT_WARNING_SEEN"
         const val PREF_PROVIDER_ID = "PREF_PROVIDER_ID"
         const val PREF_PROVIDER_CONFIG = "PREF_PROVIDER_CONFIG"
@@ -76,9 +83,6 @@ class SharedPreferenceStorage constructor(
         const val PREFS_NIGHT_MODE_HAS_CHANGED = "PREFS_NIGHT_MODE_HAS_CHANGED"
         const val PREFS_NIGHT_MODE = "PREFS_THEME"
         const val PREFS_ASKED_ABOUT_LOCKED_SCREEN = "PREFS_ASKED_ABOUT_LOCKED_SCREEN"
-        // Versioned exact-source SHA-256 identities only. Never import legacy host blacklists.
-        const val PREFS_FAILED_LL_HLS_URIS = "PREFS_FAILED_LL_HLS_EXACT_SOURCE_V2"
-        const val PREFS_FAILED_WHEP_URIS = "PREFS_FAILED_WHEP_EXACT_SOURCE_V2"
     }
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -90,7 +94,8 @@ class SharedPreferenceStorage constructor(
         prefs,
         PREF_SENT_NAME,
         null,
-        UserName::class.java
+        UserName::class.java,
+        gson
     )
     override var phone by StringPreference(prefs, PREF_PHONE, null)
     override var countryPhoneCode by StringPreference(prefs, PREF_COUNTRY_PHONE_CODE, null)
@@ -98,14 +103,44 @@ class SharedPreferenceStorage constructor(
         prefs,
         PREF_NOTIFICATION_DATA,
         NotificationData(),
-        NotificationData::class.java
+        NotificationData::class.java,
+        gson
     )
-    override var notifySoundUri by StringPreference(prefs, PREF_NOTIFY_SOUND_URI, null)
+    internal var notificationSound by SerializablePreference(
+        prefs,
+        PREF_NOTIFY_SOUND,
+        StoredSound(),
+        StoredSound::class.java,
+        gson
+    )
+    internal var callSound by SerializablePreference(
+            prefs,
+    PREF_CALL_RINGTONE,
+    StoredSound(),
+    StoredSound::class.java,
+        gson
+    )
+    override var callChannelVersion by IntPreference(
+        prefs,
+        PREF_CALL_CHANNEL_VERSION,
+        1
+    )
     override var addressOptions by SerializablePreference(
         prefs,
         PREF_ADDRESS_OPTIONS,
         AddressOptions(),
-        AddressOptions::class.java
+        AddressOptions::class.java,
+        gson
+    )
+    override var vibrateCalls by BooleanPreference(
+        prefs,
+        PREF_VIBRATE_CALL,
+        true
+    )
+    override var vibrateNotifications by BooleanPreference(
+        prefs,
+        PREF_USER_VIBRATE_NOTIFICATION,
+        true
     )
     override var whereIsContractWarningSeen by BooleanPreference(prefs, PREF_WHERE_IS_CONTRACT_WARNING_SEEN, false)
     override var xDmApiRefresh: Boolean
@@ -116,7 +151,8 @@ class SharedPreferenceStorage constructor(
         prefs,
         PREF_PROVIDER_CONFIG,
         null,
-        ProviderConfig::class.java
+        ProviderConfig::class.java,
+        gson
     )
     override var providerBaseUrl by StringPreference(prefs, PREF_PROVIDER_BASE_URL, null)
     override var showCamerasOnMap by BooleanPreference(prefs, PREF_SHOW_CAMERAS_ON_MAP, true)
@@ -143,22 +179,12 @@ class SharedPreferenceStorage constructor(
     override var nightMode by SerializablePreference(
         prefs, PREFS_NIGHT_MODE,
         if (featureNightModeIsEnabled) NightMode.FOLLOW_SYSTEM else NightMode.NO,
-        NightMode::class.java)
+        NightMode::class.java,
+        gson
+    )
 
     override var askedAboutLockedScreen by BooleanPreference(prefs,
         PREFS_ASKED_ABOUT_LOCKED_SCREEN, false)
-
-    override var failedLlHlsUris: Set<String>? by SetPreference(
-        prefs,
-        PREFS_FAILED_LL_HLS_URIS,
-        getStringSetConverter()
-    )
-
-    override var failedWhepUris: Set<String>? by SetPreference(
-        prefs,
-        PREFS_FAILED_WHEP_URIS,
-        getStringSetConverter()
-    )
 
     override fun clear() {
         providerId = null
@@ -168,6 +194,10 @@ class SharedPreferenceStorage constructor(
         userName = null
         phone = null
         countryPhoneCode = null
+        notificationSound = StoredSound()
+        callSound = StoredSound()
+        vibrateCalls = true
+        vibrateNotifications = true
         pushTokenRegistered = null
         houseIdPositions = null
         expandedHouseIds = null
@@ -175,8 +205,6 @@ class SharedPreferenceStorage constructor(
         nightModeHasChanged = false
         nightMode = if (featureNightModeIsEnabled) NightMode.FOLLOW_SYSTEM else NightMode.NO
         askedAboutLockedScreen = false
-        failedLlHlsUris = null
-        failedWhepUris = null
     }
 }
 
@@ -184,19 +212,28 @@ class SerializablePreferenceNullable<T>(
     private val preferences: SharedPreferences,
     private val name: String,
     private val defaultValue: T?,
-    private val tClass: Class<T>
+    private val tClass: Class<T>,
+    private val gson: Gson
 ) : ReadWriteProperty<Any, T?> {
 
     @WorkerThread
     override fun getValue(thisRef: Any, property: KProperty<*>): T? {
-        val gson = Gson()
-        val string = preferences.getString(name, gson.toJson(defaultValue))
-        return gson.fromJson(string, tClass)
+        val json = preferences.getString(name, null) ?: return defaultValue
+        return try {
+            gson.fromJson(json, tClass) ?: defaultValue
+        } catch (_: JsonSyntaxException) {
+            defaultValue
+        }
     }
 
     override fun setValue(thisRef: Any, property: KProperty<*>, value: T?) {
-        val gson = Gson()
-        preferences.edit { putString(name, gson.toJson(value)) }
+        preferences.edit {
+            if (value == null) {
+                remove(name)
+            } else {
+                putString(name, gson.toJson(value))
+            }
+        }
     }
 }
 
@@ -204,18 +241,21 @@ class SerializablePreference<T>(
     private val preferences: SharedPreferences,
     private val name: String,
     private val defaultValue: T,
-    private val tClass: Class<T>
+    private val tClass: Class<T>,
+    private val gson: Gson
 ) : ReadWriteProperty<Any, T> {
 
     @WorkerThread
     override fun getValue(thisRef: Any, property: KProperty<*>): T {
-        val gson = Gson()
-        val string = preferences.getString(name, gson.toJson(defaultValue))
-        return gson.fromJson(string, tClass)
+        val json = preferences.getString(name, null) ?: return defaultValue
+        return try {
+            gson.fromJson(json, tClass) ?: defaultValue
+        } catch (_: JsonSyntaxException) {
+            defaultValue
+        }
     }
 
     override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
-        val gson = Gson()
         preferences.edit { putString(name, gson.toJson(value)) }
     }
 }

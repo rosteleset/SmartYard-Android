@@ -7,7 +7,7 @@
     <string name="app_message">Dastur yangilansinmi?</string>
     <string name="default_notification_channel_id">channel_inbox</string>
     <string name="widget_title">Aqlli ichki ko‘cha</string>
-    <string name="privacy_policy"></string>
+    <string name="privacy_policy" />
 
     <!-- Настройки -->
     <string name="setting_dialog_exit_caption">Dasturdan chiqish</string>
@@ -231,8 +231,10 @@
     <!-- Web View -->
     <string name="web_bottom_back">Orqaga</string>
 
-    <string name="sound">Ovoz</string>
-    <string name="choose_sound">Ovozni tanlash</string>
+    <string name="notification_sound">Bildirishnoma ohangi</string>
+    <string name="notification_settings">Хабарландыру параметрлері</string>
+    <string name="choose_notification_sound">Bildirishnoma tovushini tanlash</string>
+    <string name="choose_ringtone">Qo‘ng‘iroq ohangini tanlash</string>
     <string name="next">Keyingi</string>
     <string name="save">Saqlash</string>
     <string name="chat_no_contract">(Shartnoma raqami mavjud emas)</string>
@@ -264,7 +266,7 @@
     <string name="burger_common_settings_title">Umumiy sozlamalar</string>
     <string name="burger_call_support_button">Texnik xizmatga qo‘ng‘iroq</string>
     <string name="burger_call_support_by_phone">%s ga qo‘ng‘iroq</string>
-    <string name="burger_call_support_hardcoded_phone" translatable="false"> </string>
+
 
     <!-- Городские камеры  -->
     <string name="city_cameras_title">Shahar kameralari</string>
@@ -391,8 +393,6 @@
         ]]>
     </string>
 
-    <string name="channel_inbox_title">Xabarlar</string>
-    <string name="channel_calls_title">Kiruvchi qo‘ng‘iroqlar</string>
     <string name="event_log_pause">To‘xtatish</string>
     <string name="event_log_playing">Video</string>
     <string name="event_log_screenshot">Voqea rasmi</string>
@@ -506,11 +506,13 @@
     <string name="title_common_settings">Umumiy sozlamalar</string>
     <string name="user_name_sample">Alekseyev V.B.</string>
     <string name="user_phone_sample" translatable="false">+7 (912) 345-67-82</string>
-    <string name="title_notifications">Bildirishnomalar</string>
+    <string name="title_notifications">Bildirishnomalar va qoʻngʻiroqlar</string>
     <string name="title_theme">Mavzusi</string>
     <string name="item_theme_light">Engil</string>
     <string name="item_theme_dark">Qorong‘i</string>
     <string name="title_call_ringtone">Kiruvchi qo‘ng‘iroq ohangi</string>
+    <string name="vibration_call">Kiruvchi qo‘ng‘iroq tebranishi</string>
+    <string name="vibration_notification">Bildirishnoma tebranishi</string>
     <string name="receive_notifications">Bildirishnomalarni olish</string>
     <string name="lack_funds_notifications">Mablag‘ yetarlichasini ogohlantirish</string>
     <string name="balance_notify_near_zero">Balansni yaqinlashishi haqidagi ogohlantirish</string>
@@ -628,4 +630,6 @@
     <!-- Период действия -->
     <string name="period_from">dan: %s</string>
     <string name="period_to">gacha: %s</string>
+    <string name="sound_type_silent">Ovozsiz</string>
+    <string name="sound_type_default">Birlamchi - %1$s</string>
 </resources>

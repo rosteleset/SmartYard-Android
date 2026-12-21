@@ -88,61 +88,80 @@
                 android:gravity="center"
                 android:orientation="horizontal"
                 android:paddingTop="20dp"
+                android:paddingHorizontal="24dp"
                 android:paddingBottom="20dp">
 
                 <ImageView
                     android:id="@+id/cbWifi"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/checkbox_state"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_settings_wifi" />
+                    android:src="@drawable/ic_settings_wifi_state" />
 
-                <ImageView
-                    android:id="@+id/cbMonitor"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:padding="10dp"
-                    android:background="@drawable/checkbox_state"
-                    android:src="@drawable/ic_settings_monitor"
-                    android:foregroundGravity="center" />
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
 
                 <ImageView
                     android:id="@+id/cbCall"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/checkbox_state"
-                    android:foregroundGravity="center"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_settings_call" />
+                    android:src="@drawable/ic_settings_call_state" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
 
                 <ImageView
                     android:id="@+id/cbKey"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:padding="10dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/checkbox_state"
-                    android:src="@drawable/ic_settings_key"
-                    android:foregroundGravity="center" />
+                    android:src="@drawable/ic_settings_key_state" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
 
                 <ImageView
                     android:id="@+id/cbEye"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:padding="10dp"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/checkbox_state"
-                    android:src="@drawable/ic_settings_eye"
-                    android:foregroundGravity="center" />
+                    android:src="@drawable/ic_settings_eye_state" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
+
+                <ImageView
+                    android:id="@+id/cbIptv"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/ic_settings_iptv_state" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
+
+                <ImageView
+                    android:id="@+id/cbCtv"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/ic_settings_ctv_state" />
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="match_parent" />
+
+                <ImageView
+                    android:id="@+id/cbGsm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:src="@drawable/ic_settings_gsm_state" />
 
             </LinearLayout>
 

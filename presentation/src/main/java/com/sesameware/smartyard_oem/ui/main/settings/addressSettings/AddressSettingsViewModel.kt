@@ -13,7 +13,6 @@ import com.sesameware.domain.model.request.CreateIssuesRequest.TypeAction.ACTION
 import com.sesameware.domain.model.request.CreateIssuesRequestV2
 import com.sesameware.domain.model.request.IssueTypeV2
 import com.sesameware.domain.model.response.Intercom
-import com.sesameware.smartyard_oem.ui.SoundChooser
 import com.sesameware.smartyard_oem.ui.main.BaseIssueViewModel
 import com.sesameware.smartyard_oem.ui.main.IssueOrigin
 
@@ -82,14 +81,15 @@ class AddressSettingsViewModel(
         }
     }
 
-    fun saveSoundToPref(
+/*    fun saveSoundToPref(
         tone: SoundChooser.RingtoneU,
         flatId: Int
     ) {
         val cur = preferenceStorage.addressOptions
+        // TODO rename field to callRingtoneUri
         cur.getOption(flatId).notifySoundUri = tone.uri.toString()
         preferenceStorage.addressOptions = cur
-    }
+    }*/
 
     fun saveSpeakerFlag(flatId: Int, flag: Boolean) {
         val addressOpts = preferenceStorage.addressOptions

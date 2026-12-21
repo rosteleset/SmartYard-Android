@@ -1,6 +1,8 @@
 package com.sesameware.data.prefs
 
 import com.google.gson.annotations.SerializedName
+import com.sesameware.domain.model.sound.Sound
+import com.sesameware.domain.model.sound.SoundType
 import java.util.ArrayList
 
 data class AddressOptions(
@@ -34,5 +36,42 @@ class NotificationData {
     fun addInboxNotification(pref: PreferenceStorage) {
         inboxNotifications.add(++lastId)
         pref.notificationData = this
+    }
+}
+
+internal enum class StoredSoundType {
+    @SerializedName("SILENT")
+    SILENT,
+    @SerializedName("SYSTEM_DEFAULT")
+    SYSTEM_DEFAULT,
+    @SerializedName("CUSTOM")
+    CUSTOM;
+
+    fun toDomain(): SoundType = when (this) {
+        SILENT -> SoundType.SILENT
+        SYSTEM_DEFAULT -> SoundType.SYSTEM_DEFAULT
+        CUSTOM -> SoundType.CUSTOM
+    }
+
+    companion object {
+        fun fromDomain(type: SoundType): StoredSoundType = when (type) {
+            SoundType.SILENT -> SILENT
+            SoundType.SYSTEM_DEFAULT -> SYSTEM_DEFAULT
+            SoundType.CUSTOM -> CUSTOM
+        }
+    }
+}
+
+internal data class StoredSound(
+    @SerializedName("type")
+    val type: StoredSoundType = StoredSoundType.SYSTEM_DEFAULT,
+    @SerializedName("uri")
+    val uriString: String? = null
+) {
+    fun toDomain(isCall: Boolean): Sound = Sound(type.toDomain(), uriString, isCall)
+
+    companion object {
+        fun fromDomain(sound: Sound) =
+            StoredSound(StoredSoundType.fromDomain(sound.type), sound.uriString)
     }
 }
